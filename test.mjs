@@ -3,12 +3,15 @@ import {DatabaseSync} from 'node:sqlite';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import worker from './worker.mjs';
+import {standaloneHTML} from './build.mjs';
 
 const read=f=>readFileSync(f,'utf8');
 const ids=Array.from(read('public/index.html').matchAll(/\bid="([^"]+)"/g),m=>m[1]);
 assert.equal(ids.length,new Set(ids).size);
 for(const ref of read('public/app.js').matchAll(/\$\('([^']+)'\)/g))assert.ok(ids.includes(ref[1]),ref[1]);
 const demo=read('MEXC-Santas-Sprint.html');
+assert.ok(demo===standaloneHTML(),'The standalone game is outdated. Run node build.mjs.');
+assert.ok(demo.includes('globalThis.PRACTICE_ONLY=true;'));
 assert.ok(!demo.includes('art/')&&!demo.includes('<script src='));
 assert.ok(demo.includes('data:image/svg+xml;base64,'+readFileSync('public/art/gift.svg').toString('base64')));
 const completion=readFileSync('game-completion.mp3');
@@ -33,6 +36,54 @@ function checkRows(rows){
 }
 checkRows(practiceLanes);
 assert.equal(treeCount,28);
+
+// Sample the first crossing using intentionally uneven frames and input between frames.
+function checkControls(){
+  let now=0,frame;
+  const renderer=new Proxy({},{get:(obj,key)=>obj[key]??(()=>({addColorStop(){}}))});
+  const track={naturalWidth:1672,naturalHeight:941,getContext:()=>renderer,
+    getBoundingClientRect:()=>({right:65,top:495}),setPointerCapture(){}};
+  const ctx={COURSE:globalThis.COURSE,innerHeight:568,innerWidth:320,devicePixelRatio:2,
+    Image:class{},document:{querySelector:()=>track,createElement:()=>track,addEventListener(){}},
+    addEventListener(){},performance:{now:()=>now},requestAnimationFrame:f=>{
+      assert.ok(!frame);frame=f;
+    },cancelAnimationFrame:()=>{frame=null}};
+  const game=vm.runInNewContext(read('public/game.js')+'\nSprint',ctx);
+  const calls=[];
+  function step(time){
+    now=time;
+    const callback=frame;frame=null;callback(now);
+  }
+  function start(){
+    calls.length=0;now=0;
+    game.start(practiceLanes,{
+      clear:(n,l)=>calls.push(['clear',n,l]),move:()=>calls.push('move'),
+      hit:n=>calls.push(['hit',n]),pause:()=>calls.push('pause')
+    });
+    for(let t=50;t<=2200;t+=50)step(t);
+  }
+  start();
+  step(2260);game.steer(1);step(2320);
+  assert.deepEqual(calls,['move',['hit',0]],'Moving far enough after the crossing is too late');
+  assert.equal(frame,null);
+  start();
+  now=2250;game.steer(-1);step(2260);step(2320);
+  assert.deepEqual(calls,['move',['hit',0]],'A turn cannot apply to the time before the input');
+  start();
+  const down={isPrimary:true,button:0,pointerId:7,clientX:200};
+  track.onpointerdown(down);
+  track.onpointermove({...down,pointerId:8,clientX:250});
+  track.onpointerup({...down,clientX:140});
+  step(2260);step(2320);
+  assert.deepEqual(calls,['move',['clear',1,-1]],'A quick swipe may have only down and up events');
+  start();
+  track.onpointerdown(down);step(2260);step(2320);
+  game.resume();track.onpointerup({...down,clientX:250});
+  assert.deepEqual(calls,[['hit',0]],'Discard the previous swipe on retry');
+  game.stop();
+}
+checkControls();
+
 function simulate(width,height,lanes,hitLane){
   let now=0,frame,finished=false,n=0,lane=0,hits=0,paused=0;
   let sleighX,clearedAt,safeX,retrying=false,trees=[];
@@ -59,7 +110,7 @@ function simulate(width,height,lanes,hitLane){
       if(sx===143&&sy===516)hooves.push(dy);
     }
   },{get:(obj,key)=>obj[key]??(()=>({addColorStop(){}}))});
-  const track={getContext:()=>renderer};
+  const track={getContext:()=>renderer,getBoundingClientRect:()=>({right:0}),setPointerCapture(){}};
   const ctx={COURSE:globalThis.COURSE,innerHeight:height,innerWidth:width,devicePixelRatio:2,
     Image:class{naturalWidth=1672;width=1672;height=941},
     document:{querySelector:id=>id==='#gift'?gift:id==='#village'?{naturalWidth:1672,naturalHeight:941}:track,
@@ -125,7 +176,7 @@ function simulate(width,height,lanes,hitLane){
   }
   assert.ok(house.size>Math.min(width*1.7,height)*.39);
   assert.ok(giftFrames>25,'The gift should stay visible through the toss and landing');
-  assert.equal(canvases,2,'Reuse the background and deer canvases throughout the run');
+  assert.equal(canvases,3,'Reuse the background, lamp and deer canvases throughout the run');
   assert.ok(leftUp&&rightUp,'Hind legs should alternate');
   assert.ok(hooves.every(y=>y===hooves[0]),'All four hind hooves settle at the house');
   assert.equal(cleared,treeCount);assert.ok(finished);assert.equal(paused,1);assert.equal(hits,Number(hitLane!==undefined));
@@ -156,7 +207,8 @@ const get=path=>worker.fetch(new Request(origin+path),env);
 globalThis.CAMPAIGN.postUrl='';
 assert.equal((await post('begin')).status,403);
 globalThis.CAMPAIGN.postUrl='https://x.com/example/status/123';
-const {token,lanes}=await (await post('begin')).json();
+const {token,lanes,campaign}=await (await post('begin')).json();
+assert.equal(campaign,globalThis.CAMPAIGN.postUrl);
 checkRows(lanes);
 simulate(390,844,lanes);
 // Structural fixture for the header checks. Optionally exercise a real browser export.
@@ -169,12 +221,19 @@ assert.equal((await post('finish',data)).status,409);
 db.exec('UPDATE attempts SET start_ms=start_ms-22000');
 assert.equal((await post('finish',data)).status,409);
 db.exec('UPDATE attempts SET start_ms=start_ms-18000');
+const badScan=Buffer.from(photo);
+let marker=2;
+while(marker<badScan.length-4&&badScan[marker+1]!==218)marker+=2+badScan.readUInt16BE(marker+2);
+assert.equal(badScan[marker+1],218);
+badScan[marker+4]=0;
 for(const blocked of lanes[3]){
   const unsafe=data.safe.with(3,blocked);
   assert.equal((await post('finish',{...data,safe:unsafe})).status,400);
 }
 for(const invalid of [{follow:false},{repost:false},{handle:'!bad'},{safe:lanes},{safe:[1]},{name:''},
-  {name:'a'.repeat(33)},{token:[token]},{image:'abc'},{image:photo.subarray(0,-2).toString('base64')}])
+  {name:' \u200B '},{name:'bad\u2028name'},{name:'\uD800'},{name:'a\u0085b'},
+  {name:'a'.repeat(33)},{token:[token]},{image:'abc'},{image:badScan.toString('base64')},
+  {image:photo.subarray(0,-2).toString('base64')}])
   assert.equal((await post('finish',{...data,...invalid})).status,400);
 const [one,two]=await Promise.all([post('finish',data),post('finish',data)]);
 assert.equal(one.status,200);assert.equal(two.status,200);
@@ -188,6 +247,13 @@ assert.ok(shared.includes('/photo/'+receipt.id+'.jpg')&&!shared.includes(data.ha
 const jpeg=await get('/photo/'+receipt.id+'.jpg');
 assert.equal(jpeg.headers.get('content-type'),'image/jpeg');
 assert.deepEqual(Buffer.from(await jpeg.arrayBuffer()),photo);
+for(const path of ['/photo/'+receipt.id+'.jpg','/s/'+receipt.id,'/s/missing']){
+  const head=await worker.fetch(new Request(origin+path,{method:'HEAD'}),env);
+  assert.equal(head.status,path==='/s/missing'?404:200);
+  assert.equal(head.body,null);
+}
+assert.equal(globalThis.ENTRY.validName('🎄 Test'),true);
+assert.equal(globalThis.ENTRY.validId('-'.repeat(36)),false);
 assert.equal((await get('/s/'+token)).status,404);
 assert.equal((await post('finish',{...data,image:'a'.repeat(650001)})).status,413);
 assert.equal((await post('missing')).status,404);

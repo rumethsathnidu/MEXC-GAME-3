@@ -10,19 +10,23 @@ if(!cfg.postUrl)$('post').querySelector('span').textContent='Like & repost · Po
 $('note').textContent=practice?'Practice mode · Try both checkboxes to preview entry.':'Complete both tasks on X, then confirm below.';
 $('privacy').textContent=practice?'Practice runs stay on this device. No campaign entry is submitted.':'Organizers receive your name, X username and confirmations when you finish. Your share link shows your display name only.';
 const {treeCount,practiceLanes}=globalThis.COURSE;
+const {validName,validHandle,validId,maxPhotoLength}=globalThis.ENTRY;
 $('treeCount').textContent=treeCount;
 $('dots').innerHTML='<i></i>'.repeat(treeCount);
 let muted=false,ac, riding=false;
 const music=$('music'),completion=$('completion');
 music.volume=.34;
-let completionBuffer,completionSource;
+let completionBuffer,completionSource,decoding=false;
+const tones=new Set();
 // Decode during the ride so mobile browsers can play the clip on the unlocked context.
 async function prepareCompletion(){
-  if(!ac||completionBuffer||completion.src.startsWith('file:'))return;
+  if(muted||!ac||completionBuffer||decoding||completion.src.startsWith('file:'))return;
+  decoding=true;
   try{
     const response=await fetch(completion.src);
     completionBuffer=await ac.decodeAudioData(await response.arrayBuffer());
   }catch{} // The audio element can still play the file directly.
+  finally{decoding=false}
 }
 function playCompletion(){
   if(muted)return;
@@ -44,6 +48,7 @@ function soundtrack(play){
 function tone(freq,duration=.25,delay=0){
   if(muted||!ac)return;
   const osc=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+delay;
+  tones.add(osc);osc.onended=()=>tones.delete(osc);
   osc.type='sine';osc.frequency.value=freq;osc.connect(g);g.connect(ac.destination);
   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.075,t+.012);
   g.gain.exponentialRampToValueAtTime(.0001,t+duration);osc.start(t);osc.stop(t+duration+.01);
@@ -59,7 +64,11 @@ $('audio').onclick=()=>{
   $('audio').setAttribute('aria-label',muted?'Enable sound':'Mute sound');
   soundtrack(riding);
   completion.muted=muted;
-  if(muted)ac?.suspend();else{sound();if(riding)prepareCompletion();tone(781)}
+  if(muted){
+    // Suspending the context would replay pending notes on the next unmute.
+    for(const osc of tones)osc.stop();
+    completionSource?.stop();completionSource=null;completion.pause();
+  }else{sound();if(riding)prepareCompletion();tone(781)}
 };
 const full=document.fullscreenEnabled;
 $('expand').hidden=!full;
@@ -72,10 +81,10 @@ function snowfall(){
   let flakes=[],previous=0,frame;
   function sync(){
     cancelAnimationFrame(frame);
-    canvas.hidden=motion.matches||$('home').hidden;
+    canvas.hidden=motion.matches||$('home').hidden||document.hidden||modal.open;
     if(canvas.hidden)return;
     canvas.width=innerWidth;canvas.height=innerHeight;
-    flakes=Array.from({length:Math.min(155,innerWidth*.115)},()=>[Math.random()*innerWidth,Math.random()*innerHeight,Math.random()*1.65+.4]);
+    flakes=Array.from({length:Math.min(155,canvas.width*.115)},()=>[Math.random()*canvas.width,Math.random()*canvas.height,Math.random()*1.65+.4]);
     frame=requestAnimationFrame(draw);
   }
   function draw(t){
@@ -83,15 +92,17 @@ function snowfall(){
     if(t-previous<33)return;
     const dt=Math.min(t-previous,65)*.001;previous=t;
     ctx.clearRect(0,0,canvas.width,canvas.height);
+    ctx.fillStyle='#fff';
     for(const p of flakes){
       p[1]+=dt*(14+15*p[2]);p[0]+=dt*(6+Math.sin(t*.001+p[1]*.01)*10);
-      if(p[1]>innerHeight)p[1]=-3;
-      if(p[0]>innerWidth)p[0]=-2;
-      ctx.fillStyle='rgba(255,255,255,'+(.32+p[2]*.21)+')';
+      if(p[1]>canvas.height)p[1]=-3;
+      if(p[0]>canvas.width)p[0]=-2;
+      ctx.globalAlpha=.32+p[2]*.21;
       ctx.beginPath();ctx.arc(...p,0,Math.PI*2);ctx.fill();
     }
   }
   sync();addEventListener('resize',sync);motion.addEventListener('change',sync);
+  document.addEventListener('visibilitychange',sync);
   return sync;
 }
 const syncSnow=snowfall();
@@ -102,11 +113,12 @@ function panel(id,heading){
   $('heading').textContent=heading;
   $('closePanel').hidden=id==='breakPanel'||pending;
   if(!modal.open)modal.showModal();
+  syncSnow();
   modal.scrollTop=0;
 }
 function leave(){
   if(pending||active==='breakPanel')return;
-  if(active==='finish')home();else modal.close();
+  if(active==='finish')home();else{modal.close();active=null;syncSnow()}
 }
 modal.oncancel=e=>{e.preventDefault();leave()};
 $('closePanel').onclick=leave;$('gotIt').onclick=leave;
@@ -122,32 +134,52 @@ function home(){
 }
 $('quit').onclick=home;
 $('again').onclick=()=>{home();panel('entry','Join the sprint')};
+const dots=$('dots').children;
+let previousCount=0;
 function progress(n){
   $('count').textContent=n+' / '+treeCount;
-  Array.from($('dots').children).forEach((dot,i)=>dot.classList.toggle('on',i<n));
+  for(let i=Math.min(n,previousCount);i<Math.max(n,previousCount);i++)dots[i].classList.toggle('on',i<n);
+  previousCount=n;
 }
 async function api(action,body){
-  const res=await fetch('/api/'+action,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(15000)});
-  if(!res.ok)throw Object.assign(new Error('Request failed'),{status:res.status});
-  return res.json();
+  const controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(),15000);
+  try{
+    const res=await fetch('/api/'+action,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body),signal:controller.signal});
+    if(!res.ok)throw Object.assign(new Error('Request failed'),{status:res.status});
+    return await res.json();
+  }finally{clearTimeout(timer)}
+}
+async function loadArtwork(){
+  let timer;
+  try{
+    await Promise.race([
+      Sprint.ready($('hero'),$('titleArt'),$('logo')),
+      new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('Artwork timeout')),15000)})
+    ]);
+  }finally{clearTimeout(timer)}
 }
 function resetField(e){e.target.setCustomValidity('')}
 $('player').oninput=resetField;
 $('entry').onsubmit=async e=>{
   e.preventDefault();if(pending)return;
   const name=$('player').value.trim().normalize('NFC'),handle=$('handle').value.replace(/^@/,'');
-  if(!$('follow').checked||!$('repost').checked||!/^\w{1,15}$/.test(handle))return;
-  if(!name||name.length>32||/[\x00-\x1F\x7f\u202A-\u202E\u2066-\u2069]/u.test(name)){
+  const follow=$('follow').checked,repost=$('repost').checked;
+  if(!follow||!repost||!validHandle(handle))return;
+  if(!validName(name)){
     $('player').setCustomValidity('Use 1–32 characters without control characters.');$('player').reportValidity();return;
   }
-  sound();prepareCompletion();music.currentTime=0;soundtrack(true);pending=true;$('error').textContent='';$('launch').disabled=true;$('closePanel').hidden=true;
+  pending=true;$('error').textContent='';$('closePanel').hidden=true;
+  for(const field of $('entry').elements)field.disabled=true;
   try{
-    await Promise.all([Sprint.ready(),$('hero').decode(),$('titleArt').decode(),$('logo').decode()]);
+    sound();prepareCompletion();music.currentTime=0;soundtrack(true);
+    await loadArtwork();
     session=practice?{lanes:practiceLanes}:await api('begin',{});
+    if(!practice&&session.campaign!==cfg.postUrl)throw Object.assign(new Error('Campaign changed'),{status:403});
     if(!Array.isArray(session.lanes)||session.lanes.length!==practiceLanes.length||
        session.lanes.some((row,i)=>!Array.isArray(row)||row.length!==practiceLanes[i].length||
-         new Set(row).size!==row.length||row.some(l=>![-1,0,1].includes(l)))||(!practice&&!session.token))throw new Error('Invalid route');
-    identity={name,handle,follow:$('follow').checked,repost:$('repost').checked};
+         new Set(row).size!==row.length||row.some(l=>![-1,0,1].includes(l)))||(!practice&&!validId(session.token)))throw new Error('Invalid route');
+    identity={name,handle,follow,repost};
     run={safe:[]};modal.close();active=null;
     $('home').hidden=$('sky').hidden=$('expand').hidden=true;
     $('hud').hidden=$('game').hidden=$('pauseGame').hidden=false;
@@ -165,10 +197,14 @@ $('entry').onsubmit=async e=>{
     soundtrack(false);
     if(!modal.open){home();panel('entry','Join the sprint')}
     $('error').textContent=err.status===403?'Campaign unavailable. Refresh this page to check for updates.':'Couldn’t start the sprint. Check the connection and try again.';
-  }finally{pending=false;$('launch').disabled=false;$('closePanel').hidden=active==='breakPanel'}
+  }finally{
+    pending=false;
+    for(const field of $('entry').elements)field.disabled=false;
+    $('closePanel').hidden=active==='breakPanel';
+  }
 };
 $('pauseGame').onclick=Sprint.pause;
-$('resume').onclick=()=>{modal.close();active=null;soundtrack(true);Sprint.resume()};
+$('resume').onclick=()=>{modal.close();active=null;sound();soundtrack(true);Sprint.resume()};
 $('goLeft').onclick=()=>Sprint.steer(-1);$('goRight').onclick=()=>Sprint.steer(1);
 function makePhoto(){
   const cv=document.createElement('canvas');cv.width=1200;cv.height=630;
@@ -191,7 +227,7 @@ function makePhoto(){
   const prefix='data:image/jpeg;base64,';
   for(const quality of [.88,.75,.6]){
     const jpeg=cv.toDataURL('image/jpeg',quality);
-    if(jpeg.startsWith(prefix)&&jpeg.length-prefix.length<=640000)return jpeg;
+    if(jpeg.startsWith(prefix)&&jpeg.length-prefix.length<=maxPhotoLength)return jpeg;
   }
   throw new Error('Could not export the completion card');
 }
@@ -218,7 +254,7 @@ async function save(){
     }
     $('status').textContent='Saving your completion…';
     const {id}=await api('finish',{...identity,...run,token:session.token,image:$('photo').src.split(',')[1]});
-    if(!/^[0-9a-f-]{36}$/.test(id))throw new Error('Invalid receipt');
+    if(!validId(id))throw new Error('Invalid receipt');
     photoURL=location.origin+'/photo/'+id+'.jpg';
     xIntent(location.origin+'/s/'+id);$('status').textContent='Your campaign entry is saved.';
     $('copy').hidden=false;$('shareHint').textContent='Your X post includes a link to this card. You can also save and attach the photo.';

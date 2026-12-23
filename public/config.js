@@ -5,6 +5,16 @@ globalThis.CAMPAIGN = {
   hashtag: 'MEXCSantasSprint'
 };
 
+// Use the same rules before starting a run and before saving its card.
+globalThis.ENTRY = {
+  validName: name => typeof name==='string' && name.length<=32 &&
+    /[^\s\p{Cf}]/u.test(name) && !/[\p{Cc}\p{Cs}\u2028-\u202E\u2066-\u2069]/u.test(name),
+  validHandle: handle => typeof handle==='string' && /^\w{1,15}$/.test(handle),
+  validId: id => typeof id==='string' &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(id),
+  maxPhotoLength: 640000
+};
+
 // The game and the Worker use the same course timing, in seconds.
 globalThis.COURSE = {
   // Each row lists the blocked lanes. Campaign runs randomize their positions.

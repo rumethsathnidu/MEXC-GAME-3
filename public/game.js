@@ -4,21 +4,35 @@ const Sprint = (() => {
   const world = new Image(), pine = new Image(), sky = document.querySelector('#village');
   const gift=document.querySelector('#gift');
   world.src='art/world.webp'; pine.src='art/pine.webp';
-  const ready = () => Promise.all([world,pine,sky,gift].map(i=>i.decode()));
+  function decode(image){
+    // A failed image stays broken until its URL is requested again.
+    if(image.complete&&!image.naturalWidth)image.src=image.src;
+    return image.decode();
+  }
+  const ready = (...extra) => Promise.all([world,pine,sky,gift,...extra].map(decode));
   const rects = {santa:[104,2,430,614],tree:[48,619,526,633],house:[627,619,599,631]};
   const {practiceLanes,arrival,deliveryTime}=globalThis.COURSE;
   const lastRow=practiceLanes.length-1,end=arrival(lastRow);
   const treeExit=.59, tossStart=.44;
   const clamp=(v,l,h)=>Math.min(h,Math.max(l,v));
-  let w,h,horizon,lane,scale,elapsed,last,x,target,passed,cleared,route,mode='off',events,animation;
+  let w,h,horizon,lane,scale,teamY,crossingY,elapsed,last,x,target,passed,cleared,route,mode='off',events,animation;
   let background,shade,finishLane,firstVisible;
+  const sides=[-1,1];
   const snowOffsets=Array.from({length:135},(_,i)=>Math.sin(i*648.78)*1.4);
+  const spray=Array.from({length:13},(_,j)=>.1+.12*Math.sin(j*23));
+  const scenery=Array.from({length:Math.ceil((end+deliveryTime)*2.45)+27},(_,k)=>({
+    offset:.20+.055*Math.sin(k*83.37),height:.76+.19*Math.cos(k*22.4)
+  }));
   function resize(){
-    w=innerWidth;h=innerHeight;
+    w=Math.max(1,innerWidth);h=Math.max(1,innerHeight);
     const d=Math.min(2,devicePixelRatio,Math.sqrt(2600000/(w*h)));
     track.width=Math.round(w*d);track.height=Math.round(h*d);c.setTransform(d,0,0,d,0,0);
     lane=Math.min(w*.258,h*.32);scale=Math.min(h,w*1.7);
     horizon=h*(w<h ? .34 : .32);
+    // Keep both outside lanes clear of the touch controls, including safe-area insets.
+    const arrow=document.querySelector('#goLeft').getBoundingClientRect();
+    const lift=arrow.right>w/2-lane-scale*.08?Math.max(0,h*.922+4-arrow.top):0;
+    teamY=h*.922-lift;crossingY=h*.735-lift;
     if(!sky.naturalWidth) return;
     // Cache the static distant landscape and icy road at the current display resolution.
     background??=document.createElement('canvas');background.width=track.width;background.height=track.height;
@@ -32,7 +46,7 @@ const Sprint = (() => {
     b.fillStyle=grad;b.fillRect(0,horizon,w,h-horizon);
     const side=b.createLinearGradient(0,horizon,0,h);side.addColorStop(0,'#cde8ff');side.addColorStop(1,'#5791e7');
     b.fillStyle=side;
-    const stretch=(h-horizon)/(.735*h-horizon);
+    const stretch=(h-horizon)/(crossingY-horizon);
     function band(a,z,fill){
       b.beginPath();b.moveTo(w/2,horizon);b.lineTo(w/2+lane*a*stretch,h);b.lineTo(w/2+lane*z*stretch,h);
       b.fillStyle=fill;b.fill();
@@ -58,9 +72,16 @@ const Sprint = (() => {
     for(let i=0;i<8;i++){const t=i*Math.PI/4,d=i%2?.22*r:r;c.lineTo(px+Math.cos(t)*d,py+Math.sin(t)*d)}
     c.fill();
   }
-  function lamp(px,py,u){
-    c.save();c.translate(px,py);c.scale(u,u);
-    ellipse(0,0,.19,.05,'#34559966');
+  // Draw the lamp and its glow once, then scale the cached sprite with distance.
+  let lamp;
+  function prepareLamp(){
+    lamp=document.createElement('canvas');lamp.width=280;lamp.height=380;
+    const c=lamp.getContext('2d');
+    c.setTransform(200,0,0,200,140,360);
+    function oval(y,rx,ry,color){
+      c.beginPath();c.ellipse(0,y,rx,ry,0,0,Math.PI*2);c.fillStyle=color;c.fill();
+    }
+    oval(0,.19,.05,'#34559966');
     c.fillStyle='#142e68';c.fillRect(-.04,-1,.08,1);c.fillRect(-.085,-.16,.17,.16);
     c.fillRect(-.11,-.06,.22,.06);c.fillStyle='#7499d7';c.fillRect(-.025,-.91,.021,.76);
     c.fillStyle='#142e68';
@@ -68,13 +89,13 @@ const Sprint = (() => {
     c.fillStyle='#ffdf74';c.fillRect(-.115,-1.29,.23,.31);
     c.fillStyle='#fff7be';c.fillRect(-.09,-1.26,.14,.25);
     c.fillStyle='#523623';c.fillRect(-.012,-1.31,.024,.39);
-    ellipse(0,-1.4,.215,.11,'#fbfeff');
-    ellipse(0,-.9,.175,.04,'#11275c');
+    oval(-1.4,.215,.11,'#fbfeff');
+    oval(-.9,.175,.04,'#11275c');
     const glow=c.createRadialGradient(0,-1.1,0,0,-1.1,.65);
     glow.addColorStop(0,'#fffcd8');glow.addColorStop(.35,'#ffca5759');glow.addColorStop(1,'#ffb10900');
-    c.fillStyle=glow;c.fillRect(-1,-2,2,2);c.restore();
+    c.fillStyle=glow;c.fillRect(-1,-2,2,2);
   }
-  const yAt=f=>horizon+(.735*h-horizon)*f;
+  const yAt=f=>horizon+(crossingY-horizon)*f;
   const perspective=distance=>1/(1+.97*distance);
   const viewDistance=4.5;
   const visibility=distance=>clamp((viewDistance-distance)*2,0,1);
@@ -85,11 +106,11 @@ const Sprint = (() => {
       const depth=(i+1-phase)*.37-.55,f=1/(1+depth);
       if(f>1.95)continue;
       const py=yAt(f);
-      for(const s of [-1,1]){
+      for(const s of sides){
         const k=i+whole+(s===1?7:0);
-        const wave=Math.sin(k*83.37);
-        const tx=w*.5+s*f*(lane*1.73+scale*(.20+.055*wave));
-        const th=scale*f*(.76+.19*Math.cos(k*22.4));
+        const {offset,height}=scenery[k];
+        const tx=w*.5+s*f*(lane*1.73+scale*offset);
+        const th=scale*f*height;
         for(let row=w>h?2:1;row>=0;row--){
           const px=tx+s*f*scale*.32*row,ht=th*(1+row*.44);
           if(px+ht*.38<0||px-ht*.38>w)continue;
@@ -100,8 +121,12 @@ const Sprint = (() => {
           }
         }
         // Leave the last stretch clear so lamps can't poke out under the house.
-        if(k%3===0 && depth<remaining*2.45*.37+.3)
-          lamp(w*.5+s*f*lane*1.64,py,Math.min(scale*.177,lane*.58)*f);
+        if(k%3===0 && depth<remaining*2.45*.37+.3){
+          const x=w*.5+s*f*lane*1.64,u=Math.min(scale*.177,lane*.58)*f;
+          if(x+.7*u<0||x-.7*u>w)continue;
+          if(!lamp)prepareLamp();
+          c.drawImage(lamp,x-.7*u,py-1.8*u,1.4*u,1.9*u);
+        }
       }
     }
     for(let i=0;i<snowOffsets.length;i++){
@@ -141,7 +166,7 @@ const Sprint = (() => {
     ellipse(0,554,123,46,'#2954a95c');
     // A diagonal pair lands together. The hoof moves back with the snow
     // for 38% of the stride, then folds up under the body for recovery.
-    for(const leg of [-1,1]){
+    for(const leg of sides){
       const lift=leg===1?right:left,reach=leg*extension;
       const fx=sway+leg*54;
       ellipse(fx,597+27*reach,37-12*lift,9-3*lift,'#203c807d');
@@ -157,7 +182,7 @@ const Sprint = (() => {
       c.restore();
     }
     c.drawImage(deer,0,0,348,430,-174+sway,bob,348,430);
-    for(const leg of [-1,1]){
+    for(const leg of sides){
       const lift=leg===1?right:left,reach=leg*extension;
       const hock=396+bob+18*reach-16*lift;
       const length=600+27*reach-64*lift-hock;
@@ -175,14 +200,14 @@ const Sprint = (() => {
     const front=px+lean*unit*.14,ground=py-unit*.88;
     ellipse(px,py,unit*.43,unit*.064,'#2954a972');
     c.lineWidth=unit*.016;
-    for(const s of [-1,1]){
+    for(const s of sides){
       const dx=front+s*unit*.25,phase=(travel*2.15+(s===1?.18:0))%1;
       c.beginPath();c.moveTo(px+s*unit*.27,py-unit*.46);c.quadraticCurveTo(dx+s*.15*unit,ground+.31*unit,dx,ground-.27*unit);
       c.strokeStyle='#613426';c.stroke();
       drawDeer(dx,ground,unit,s,phase,speed);
-      for(let j=0;j<13;j++){
+      for(let j=0;j<spray.length;j++){
         const p=(travel*2.8+j*.231)%1;
-        ellipse(px+s*unit*(.31+p*(.1+.12*Math.sin(j*23))),py+unit*(.5*p-.02),unit*.024*(1-p)*speed,unit*.04*(1-p)*speed,'#ffffffdc');
+        ellipse(px+s*unit*(.31+p*spray[j]),py+unit*(.5*p-.02),unit*.024*(1-p)*speed,unit*.04*(1-p)*speed,'#ffffffdc');
       }
     }
     c.save();c.translate(px,py);c.rotate(lean*.11);
@@ -196,7 +221,7 @@ const Sprint = (() => {
     const remaining=end+deliveryTime*.5-travel;
     drawForest(travel,remaining);
     c.fillStyle=shade;c.fillRect(0,0,w,h*.23);
-    let px=w/2+x*lane,py=h*.922;
+    const px=w/2+x*lane,py=teamY;
     const houseDistance=remaining+.85;
     if(houseDistance<viewDistance){
       const f=perspective(houseDistance),sz=scale*.73*f,ground=yAt(f);
@@ -208,7 +233,7 @@ const Sprint = (() => {
       ellipse(w/2,ground+24*u,97*u,10*u,'#18336391');
       sprite('house',w/2,door,sz);
       // Let the snow overlap the bottom course of stones at both corners.
-      for(const s of [-1,1]){
+      for(const s of sides){
         const edge=w/2+s*238*u;
         ellipse(edge,ground+3*u,70*u,13*u,'#9fc5f3');
         ellipse(edge,ground,68*u,11*u,'#e3f3ff');
@@ -242,25 +267,39 @@ const Sprint = (() => {
     }
     drawTeam(px,py,travel,1-finish);
   }
-  function tick(now){
-    if(mode!=='run')return;
-    const delta=clamp((now-last)/1000,0,.06);last=now;
-    elapsed+=delta;
+  function moveTo(time){
+    const step=(time-elapsed)*6.6;
+    elapsed=time;
     if(passed===route.length){
       // Stay in the safe lane until the last tree is gone, then ease in for the toss.
       const p=clamp((elapsed-end-treeExit)/(deliveryTime*tossStart-treeExit),0,1);
       target=finishLane*(1-p*p*(3-2*p));
     }
-    x+=clamp(target-x,-delta*6.6,delta*6.6);
-    if(passed<route.length && elapsed>=arrival(passed)){
+    x+=clamp(target-x,-step,step);
+  }
+  function advance(now){
+    // An input event can run just before a frame with an older timestamp.
+    if(now<=last)return;
+    const time=Math.min(end+deliveryTime,elapsed+Math.min((now-last)/1000,.06));
+    last=now;
+    if(passed<route.length && time>=arrival(passed)){
+      // Sample the crossing itself, even when the frame ends well beyond it.
+      moveTo(arrival(passed));
       const row=route[passed];
       if(row.some(blocked=>Math.abs(blocked-x)<.55)){
-        draw();mode='hit';events.hit(cleared);return;
+        press=undefined;mode='hit';cancelAnimationFrame(animation);
+        draw();events.hit(cleared);return;
       }
       passed++;cleared+=row.length;
       events.clear(cleared,Math.round(x));
       if(passed===route.length)target=finishLane=Math.round(x);
     }
+    moveTo(time);
+  }
+  function tick(now){
+    if(mode!=='run')return;
+    advance(now);
+    if(mode!=='run')return;
     draw();
     if(elapsed>=end+deliveryTime){mode='done';events.finish();return}
     animation=requestAnimationFrame(tick);
@@ -279,6 +318,8 @@ const Sprint = (() => {
     press=undefined;mode='paused';cancelAnimationFrame(animation);events.pause();
   }
   function steer(n){
+    if(mode!=='run'||passed===route.length)return;
+    advance(performance.now());
     if(mode!=='run'||passed===route.length)return;
     const next=clamp(target+n,-1,1);
     if(next===target)return;
@@ -303,12 +344,18 @@ const Sprint = (() => {
   let press;
   track.onpointerdown=e=>{
     if(mode!=='run'||!e.isPrimary||e.button!==0)return;
-    press=e.clientX;track.setPointerCapture(e.pointerId);
+    press={id:e.pointerId,x:e.clientX};track.setPointerCapture(e.pointerId);
   };
-  track.onpointermove=e=>{
-    if(!e.isPrimary||press===undefined||Math.abs(e.clientX-press)<24)return;
-    steer(Math.sign(e.clientX-press));press=undefined;
+  function swipe(e){
+    if(!press||e.pointerId!==press.id||Math.abs(e.clientX-press.x)<24)return;
+    const direction=Math.sign(e.clientX-press.x);
+    press=undefined;steer(direction);
+  }
+  track.onpointermove=swipe;
+  track.onpointerup=e=>{
+    swipe(e);
+    if(press?.id===e.pointerId)press=undefined;
   };
-  track.onlostpointercapture=track.onpointercancel=track.onpointerup=e=>{if(e.isPrimary)press=undefined};
+  track.onlostpointercapture=track.onpointercancel=e=>{if(press?.id===e.pointerId)press=undefined};
   return {start,ready,pause,resume,steer,stop};
 })();

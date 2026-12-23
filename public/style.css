@@ -69,7 +69,7 @@ form .primary{margin:18px 0 6px}
 #hud{pointer-events:none}
 #game,.steer{touch-action:none}
 .steer{position:absolute;bottom:max(5%,env(safe-area-inset-bottom));width:clamp(56px,8vh,82px);height:auto;aspect-ratio:1;font-size:26px;pointer-events:auto;background:#042369a8;border:2px solid #fff}
-#goLeft{left:5%}#goRight{right:5%}#goRight svg{transform:rotate(180deg)}
+#goLeft{left:max(5%,env(safe-area-inset-left))}#goRight{right:max(5%,env(safe-area-inset-right))}#goRight svg{transform:rotate(180deg)}
 .progress,#hint{position:absolute;left:50%;transform:translateX(-50%);text-align:center;background:#041952e8;border:1px solid #94d7ff91;padding:12px 20px;border-radius:32px;font-weight:750}
 .progress{top:max(env(safe-area-inset-top),clamp(18px,4vh,54px));left:var(--edge);transform:none;display:flex;gap:15px;align-items:center;white-space:nowrap}
 #dots{display:flex;width:clamp(120px,16vw,260px);gap:clamp(1px,.12vw,2px)}
@@ -86,8 +86,8 @@ form .primary{margin:18px 0 6px}
  .tag{top:calc(12% + min(50.66vw,26.67vh));font-size:clamp(16px,2.55vh,25px)}
  .flight{width:min(85vw,47vh);left:50%;top:61%}
  .trail{right:40%;bottom:-9%}
- .start{top:81%;width:min(68vw,340px);min-height:clamp(48px,7vh,65px);font-size:clamp(18px,2.7vh,26px)}
- #instructions{top:90%;font-size:16px}
+ .start{top:min(81%,calc(100% - 112px - env(safe-area-inset-bottom)));width:min(68vw,340px);min-height:clamp(48px,7vh,65px);font-size:clamp(18px,2.7vh,26px)}
+ #instructions{top:min(90%,calc(100% - 48px - env(safe-area-inset-bottom)));font-size:16px}
  #hint{font-size:14px;padding:10px 12px}
  .steer{width:clamp(46px,13vw,64px);bottom:max(2%,env(safe-area-inset-bottom))}
  #goLeft{left:3%}#goRight{right:3%}
@@ -102,18 +102,34 @@ form .primary{margin:18px 0 6px}
  .fields{gap:8px}.links{font-size:13px}
  .tag:after,.tag:before{width:1em}
 }
-@media(max-height:550px) and (orientation:landscape){
+@media(max-height:550px) and (aspect-ratio > 11/10){
  header{top:12px}#logo{width:95px}.round{width:36px;height:36px;font-size:16px}
  .intro{width:55vh;top:55%}.tag{font-size:4vh}.start{min-width:150px;font-size:16px;min-height:36px;padding:6px 12px}
  #instructions{margin-top:5px;min-height:32px;font-size:13px}.progress{top:12px;padding:7px 14px;font-size:14px}
  .steer{width:48px}#hint{font-size:13px;padding:6px 12px}
 }
+@media(max-aspect-ratio:11/10) and (max-height:540px){
+ header{top:max(6px,env(safe-area-inset-top))}
+ .round{width:36px;height:36px}
+ .flight{top:57%;width:39dvh}
+ .start{padding:6px 12px;min-height:40px;top:calc(100% - 96px - env(safe-area-inset-bottom))}
+ #instructions{top:calc(100% - 44px - env(safe-area-inset-bottom));min-height:40px}
+}
+@media(aspect-ratio > 11/10){
+ header{left:max(var(--edge),env(safe-area-inset-left),env(safe-area-inset-right));right:max(var(--edge),env(safe-area-inset-left),env(safe-area-inset-right))}
+ .progress{left:max(var(--edge),env(safe-area-inset-left))}
+ .tag{width:max-content;position:relative;left:50%;transform:translateX(-50%)}
+}
 @media(min-width:551px) and (max-width:760px) and (orientation:landscape){
  .progress{gap:8px;padding:7px 10px;font-size:14px}
  #dots{width:15vw;gap:1px}
 }
-@media(max-aspect-ratio:11/10),(max-width:550px){
+@media(max-aspect-ratio:11/10){
  .progress{left:50%;transform:translateX(-50%);top:max(64px,calc(10% + 5px),calc(env(safe-area-inset-top) + 52px));padding:9px 16px}
+}
+@media(max-width:550px) and (aspect-ratio > 11/10){
+ #dots{display:none}
+ .progress{gap:6px;padding:7px 10px}
 }
 @media(max-width:355px){
  header{left:12px;right:12px}

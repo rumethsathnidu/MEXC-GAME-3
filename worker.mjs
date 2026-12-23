@@ -1,7 +1,7 @@
 import './public/config.js';
 const {practiceLanes,arrival,deliveryTime}=globalThis.COURSE;
 
-const idPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+const {validName,validHandle,validId,maxPhotoLength}=globalThis.ENTRY;
 const json=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
 const fail=(status=400)=>json({error:'Request rejected'},status);
 const attemptLifetime=86400000;
@@ -24,7 +24,7 @@ function route(){
 }
 // Bound the upload and check JPEG frame and scan headers. The pixels are user-supplied.
 function readPhoto(value){
-  if(typeof value!=='string'||value.length>640000||!value.startsWith('/9j/'))return;
+  if(typeof value!=='string'||value.length>maxPhotoLength||!value.startsWith('/9j/'))return;
   let bytes;
   try{
     if(Uint8Array.fromBase64)bytes=Uint8Array.fromBase64(value);
@@ -44,17 +44,16 @@ function readPhoto(value){
         bytes[i+5]*256+bytes[i+6]!==630||bytes[i+7]*256+bytes[i+8]!==1200)return;
       frame=true;
     }else if(marker===218){
-      if(frame&&len>=8&&i+2+len<bytes.length-2)return bytes.buffer;
+      const components=bytes[i+4];
+      if(frame&&components>=1&&components<=3&&len===6+2*components&&i+2+len<bytes.length-2)return bytes.buffer;
       return;
     }
     i+=len+2;
   }
 }
 async function submit(data,db,campaign){
-  if(!data||typeof data.token!=='string'||!idPattern.test(data.token)||data.follow!==true||data.repost!==true||
-    typeof data.name!=='string'||!data.name.trim()||data.name.length>32||
-    /[\x00-\x1F\x7f\u202A-\u202E\u2066-\u2069]/u.test(data.name)||
-    typeof data.handle!=='string'||!/^\w{1,15}$/.test(data.handle))return fail();
+  if(!data||!validId(data.token)||data.follow!==true||data.repost!==true||
+    !validName(data.name)||!validHandle(data.handle))return fail();
   // A lost response can be retried even after the original attempt was pruned.
   const a=await db.prepare(`
     SELECT id, NULL AS start_ms, NULL AS route FROM completions WHERE token=? AND campaign=?
@@ -85,7 +84,7 @@ async function submit(data,db,campaign){
 async function card(url,db,head){
   const image=url.pathname.startsWith('/photo/');
   const id=url.pathname.split('/')[2]?.replace(/\.jpg$/,'');
-  if(!idPattern.test(id)||url.pathname!==(image?'/photo/'+id+'.jpg':'/s/'+id))return fail(404);
+  if(!validId(id)||url.pathname!==(image?'/photo/'+id+'.jpg':'/s/'+id))return fail(404);
   const row=await db.prepare(image&&!head?'SELECT photo FROM completions WHERE id=?':'SELECT id FROM completions WHERE id=?').bind(id).first();
   if(!row)return fail(404);
   const headers={'X-Content-Type-Options':'nosniff','X-Robots-Tag':'noindex','Referrer-Policy':'no-referrer',
@@ -125,10 +124,10 @@ async function handle(request,env){
       db.prepare('INSERT INTO attempts (token,start_ms,route,campaign) VALUES(?,?,?,?)')
         .bind(token,now,JSON.stringify(lanes),campaign)
     ]);
-    return json({token,lanes});
+    return json({token,lanes,campaign});
   }
   if(path!=='/api/finish')return fail(404);
-  const maxBytes=650000;
+  const maxBytes=maxPhotoLength+10000;
   if(Number(request.headers.get('Content-Length'))>maxBytes)return fail(413);
   let body;
   try{
@@ -147,10 +146,12 @@ async function handle(request,env){
 }
 export default {
   async fetch(request,env){
-    try{return await handle(request,env)}
+    let response;
+    try{response=await handle(request,env)}
     catch(error){
       console.error('Game service failed',error.name);
-      return fail(503);
+      response=fail(503);
     }
+    return request.method==='HEAD'&&response.body ? new Response(null,response) : response;
   }
 };

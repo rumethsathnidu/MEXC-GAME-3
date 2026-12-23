@@ -70,7 +70,7 @@ npx wrangler@4 deploy
 
 Open the HTTPS URL Wrangler prints. Check the campaign links, play a full run and verify the name on the saved card. This creates a real record, so use an identifiable organizer test handle and exclude it when choosing winners. Open the share page and photo from a second device. The X composer should include the public share URL. You can close the draft without publishing it.
 
-For later code or campaign updates, rerun the build, tests, dry run and deploy. Reuse the same database. To close entries while keeping existing cards accessible, set `postUrl` to an empty string in `public/config.js` and redeploy. Changing the post URL invalidates unfinished runs for the previous campaign.
+For later code or campaign updates, rerun the build, tests, dry run and deploy. Deploy the Worker and `public/` together and reuse the same database. The browser checks the campaign URL returned by `/api/begin` against the post shown to the player. If they differ, the player must refresh before starting. Changing the post URL also invalidates unfinished runs for the previous campaign. To close entries while keeping existing cards accessible, set `postUrl` to an empty string in `public/config.js` and redeploy.
 
 ## 4. Review entries and manage storage
 
@@ -100,4 +100,6 @@ The `participants` view includes display name, X handle, confirmation flags, cam
 
 Open `MEXC-Santas-Sprint.html` for private practice. No campaign entry is sent. To update the finish sound, replace the root `game-completion.mp3` and run `node build.mjs`. It copies the clip to `public/` and embeds the assets in the standalone file. Edit the source files and rebuild instead of editing generated HTML.
 
-`node test.mjs` runs the game with a simulated canvas and tests the Worker against in-memory SQLite. Pass a saved game JPEG as an optional argument to test its round trip. The MEXC logo is centered in the game header on desktop and mobile. Preserve the supplied artwork and leave clear space around it. See the [MEXC brand guide](https://www.mexc.com/brand-guidelines).
+`node test.mjs` checks that the standalone file matches the current sources, runs the game with a simulated canvas and tests the Worker against in-memory SQLite. The simulation covers late turns between frames, quick swipes, collisions, retries, pauses and delivery. Pass a saved game JPEG as an optional argument to test its round trip.
+
+The MEXC logo is centered in the game header on desktop and mobile. Preserve the supplied artwork and leave clear space around it. See the [MEXC brand guide](https://www.mexc.com/brand-guidelines).
