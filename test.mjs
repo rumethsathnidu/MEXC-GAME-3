@@ -20,11 +20,11 @@ assert.ok(demo.includes('src="data:audio/mpeg;base64,'+completion.toString('base
 for(const m of demo.matchAll(/<script>(.*?)<\/script>/gs)) new vm.Script(m[1]);
 
 // Drive the actual game loop with a virtual clock and no display.
-const {treeCount,practiceLanes}=globalThis.COURSE;
+const {treeCount,practiceLanes,arrival,deliveryTime}=globalThis.COURSE;
 const positions=[-1,0,1];
 function checkRows(rows){
-  assert.equal(rows.length,20);
-  assert.equal(rows.flat().length,28);
+  assert.equal(rows.length,15);
+  assert.equal(rows.flat().length,treeCount);
   assert.deepEqual(rows[0],[0]);
   for(const [i,row] of rows.entries()){
     assert.equal(row.length,practiceLanes[i].length);
@@ -35,7 +35,7 @@ function checkRows(rows){
   }
 }
 checkRows(practiceLanes);
-assert.equal(treeCount,28);
+assert.equal(treeCount,20);
 
 // Sample the first crossing using intentionally uneven frames and input between frames.
 function checkControls(){
@@ -181,7 +181,10 @@ function simulate(width,height,lanes,hitLane){
   assert.ok(hooves.every(y=>y===hooves[0]),'All four hind hooves settle at the house');
   assert.equal(cleared,treeCount);assert.ok(finished);assert.equal(paused,1);assert.equal(hits,Number(hitLane!==undefined));
   game.resume();assert.equal(frame,null);
-  if(!hits)assert.ok(now>=39000&&now<39300);
+  if(!hits){
+    const duration=(arrival(lanes.length-1)+deliveryTime)*1000;
+    assert.ok(now>=duration&&now<=duration+40);
+  }
   console.log(width+' × '+height+' simulated in '+now/1000+'s, '+treeCount+' trees, '+hits+' retries, 1 pause');
 }
 simulate(1440,900,practiceLanes);
@@ -220,7 +223,9 @@ const data={token,name:'Test Player',handle:'test_player',follow:true,repost:tru
 assert.equal((await post('finish',data)).status,409);
 db.exec('UPDATE attempts SET start_ms=start_ms-22000');
 assert.equal((await post('finish',data)).status,409);
-db.exec('UPDATE attempts SET start_ms=start_ms-18000');
+// A clean run must be accepted as soon as the gift lands.
+const finishMs=Math.ceil((arrival(lanes.length-1)+deliveryTime)*1000);
+db.prepare('UPDATE attempts SET start_ms=?').run(Date.now()-finishMs);
 const badScan=Buffer.from(photo);
 let marker=2;
 while(marker<badScan.length-4&&badScan[marker+1]!==218)marker+=2+badScan.readUInt16BE(marker+2);

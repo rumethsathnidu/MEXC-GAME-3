@@ -46,7 +46,7 @@ npx wrangler@4 dev --local
 Open the local URL printed by Wrangler. The local database is separate from production. A nonempty `postUrl` lets you test the complete submission flow locally. Use a test name and handle. You can check the boxes for this test without posting on X.
 
 1. Start a run. Steer with the arrow keys, A and D, a swipe or the on-screen arrows. Use P, Space or the pause button to pause.
-2. Dodge 28 trees across 20 rows. Eight rows have two trees and only one open lane. Hit either tree, retry and confirm the previous progress remains. Clearing a pair adds two to the counter. A clear run takes about 39 seconds, including the gift toss.
+2. Dodge 20 trees across 15 rows. Five rows have two trees and only one open lane. Hit either tree, retry and confirm the previous progress remains. Clearing a pair adds two to the counter. A clear run takes about 30 seconds, including the gift toss.
 3. Check that the house comes into view behind the last trees and grows smoothly as the sleigh approaches. Confirm that the sleigh clears the last tree, delivers the gift and plays the completion clip once. Check that mute suppresses the sound.
 4. Wait for **Your campaign entry is saved.** Save the JPEG and open the copied photo link in another tab. Local links work only where the local server is accessible.
 5. Stop Wrangler with Ctrl+C. Verify that the entry appears once in local D1.
