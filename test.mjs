@@ -22,17 +22,20 @@ function simulate(width,height,withHit,lastTree=0){
   let now=0,frame,finished=false,n=0,lane=0,hits=0,paused=0;
   let sleighX,clearedAt,safeX,retrying=false,trees=[];
   let house,previousHouse;
+  let canvases=0,hooves=[],leftUp=false,rightUp=false;
   const renderer=new Proxy({
     translate(x,y){if(y===height*.922)sleighX=x},
     drawImage(img,sx,sy,sw,sh,dx,dy,dw,dh){
       if(sx===48&&sy===619)trees.push(dh);
       if(sx===627&&sy===619)house={size:dh,alpha:this.globalAlpha};
+      if(sx===143&&sy===516)hooves.push(dy);
     }
   },{get:(obj,key)=>obj[key]??(()=>({addColorStop(){}}))});
   const track={getContext:()=>renderer};
   const ctx={COURSE:globalThis.COURSE,innerHeight:height,innerWidth:width,devicePixelRatio:2,
     Image:class{naturalWidth=1672;width=1672;height=941},
-    document:{querySelector:id=>id==='#village'?{naturalWidth:1672,naturalHeight:941}:track,createElement:()=>track,addEventListener(){}},
+    document:{querySelector:id=>id==='#village'?{naturalWidth:1672,naturalHeight:941}:track,
+      createElement(){canvases++;return {getContext:()=>renderer}},addEventListener(){}},
     addEventListener(){},performance:{now:()=>now},requestAnimationFrame:f=>{
       assert.ok(!frame,'Only one game loop may run');frame=f;
     },cancelAnimationFrame:()=>{frame=null}};
@@ -54,8 +57,11 @@ function simulate(width,height,withHit,lastTree=0){
   dodge();
   for(let i=0;i<1200&&!finished;i++){
     if(i===40){game.pause();assert.equal(frame,null);game.resume();game.resume()}
-    trees=[];house=undefined;
+    trees=[];house=undefined;hooves=[];
     now+=40;const f=frame;frame=null;f(now);
+    assert.equal(hooves.length,4);
+    leftUp ||= hooves[0]<hooves[1]-20;
+    rightUp ||= hooves[1]<hooves[0]-20;
     if(previousHouse){
       assert.ok(house && house.size>=previousHouse.size && house.size<previousHouse.size*1.03,
         'The house should approach continuously, including as the last tree passes');
@@ -81,6 +87,9 @@ function simulate(width,height,withHit,lastTree=0){
     if(queueMove){dodge();queueMove=false}
   }
   assert.ok(house.size>Math.min(width*1.7,height)*.39);
+  assert.equal(canvases,2,'Reuse the background and deer canvases throughout the run');
+  assert.ok(leftUp&&rightUp,'Hind legs should alternate');
+  assert.ok(hooves.every(y=>y===hooves[0]),'All four hind hooves settle at the house');
   assert.equal(n,treeCount);assert.ok(finished);assert.equal(paused,1);assert.equal(hits,+withHit);
   game.resume();assert.equal(frame,null);
   if(!withHit)assert.ok(now>=39000&&now<39300);

@@ -4,7 +4,7 @@ const Sprint = (() => {
   const world = new Image(), pine = new Image(), sky = document.querySelector('#village');
   world.src='art/world.webp'; pine.src='art/pine.webp';
   const ready = () => Promise.all([world,pine,sky].map(i=>i.decode()));
-  const rects = {santa:[104,2,430,614],deer:[767,0,348,616],tree:[48,619,526,633],house:[627,619,599,631]};
+  const rects = {santa:[104,2,430,614],tree:[48,619,526,633],house:[627,619,599,631]};
   const {treeCount,arrival,deliveryTime}=globalThis.COURSE;
   const lastTree=treeCount-1,end=arrival(lastTree);
   const treeExit=.59, tossStart=.44;
@@ -47,9 +47,9 @@ const Sprint = (() => {
   function ellipse(px,py,rx,ry,color){
     c.beginPath();c.ellipse(px,py,rx,ry,0,0,Math.PI*2);c.fillStyle=color;c.fill();
   }
-  function sprite(key,px,py,height,mirror=false){
+  function sprite(key,px,py,height){
     const r=rects[key],width=height*r[2]/r[3];
-    c.save();c.translate(px,py);if(mirror)c.scale(-1,1);
+    c.save();c.translate(px,py);
     c.drawImage(world,...r,-width/2,-height,width,height);c.restore();
   }
   function sparkle(px,py,r){
@@ -109,20 +109,77 @@ const Sprint = (() => {
       else ellipse(px,py,4*f,1.25*f,'#fff9');
     }
   }
-  function drawTeam(px,py,time){
-    const unit=scale*.218, sway=Math.sin(time*12),lean=clamp(target-x,-1,1);
-    const front=px+lean*unit*.14,hoof=py-unit*.81;
+  // Isolate the body and one bent leg once, using the original sprite sheet.
+  let deer;
+  function prepareDeer(){
+    deer=document.createElement('canvas');deer.width=348;deer.height=616;
+    const b=deer.getContext('2d');
+    b.translate(-767,0);
+    b.beginPath();
+    b.moveTo(767,0);b.lineTo(1115,0);b.lineTo(1115,392);b.lineTo(1023,392);
+    b.quadraticCurveTo(1010,460,948,419);b.lineTo(916,426);
+    b.quadraticCurveTo(854,448,846,365);b.lineTo(767,365);b.closePath();
+    b.moveTo(927,465);b.quadraticCurveTo(953,417,987,456);
+    b.lineTo(988,616);b.lineTo(910,616);b.lineTo(910,533);
+    b.lineTo(924,514);b.closePath();
+    b.clip();b.drawImage(world,0,0);
+  }
+  function hoofLift(step){
+    if(step<=.38)return 0;
+    return Math.sin((step-.38)*Math.PI/.62)**2;
+  }
+  function drawDeer(dx,ground,unit,side,phase,speed){
+    if(!deer)prepareDeer();
+    const z=unit*.70/616,angle=(phase-.19)*Math.PI*2;
+    const bob=11*speed*Math.cos(2*angle),sway=7*speed*Math.cos(angle);
+    const other=(phase+.5)%1,extension=speed*Math.sin(angle);
+    const left=speed*hoofLift(other),right=speed*hoofLift(phase);
+    c.save();c.translate(dx,ground);c.scale(side*z,z);c.translate(0,-600);
+    ellipse(0,554,123,46,'#2954a95c');
+    // A diagonal pair lands together. The hoof moves back with the snow
+    // for 38% of the stride, then folds up under the body for recovery.
+    for(const leg of [-1,1]){
+      const lift=leg===1?right:left,reach=leg*extension;
+      const fx=sway+leg*54;
+      ellipse(fx,597+27*reach,37-12*lift,9-3*lift,'#203c807d');
+      const kick=((leg===1?phase:other)-.34)*3;
+      if(kick>0&&kick<1){
+        const r=11*(1-kick)*speed;
+        ellipse(fx+leg*40*kick,623+54*kick,r,r,'#fff');
+        ellipse(fx-leg*21*kick,623+82*kick,r*.7,r*.7,'#e5f6ff');
+      }
+      // Foreleg on the opposite side, behind the chest.
+      c.save();c.translate(sway-leg*71,334+bob);c.scale(-leg,1);
+      c.drawImage(deer,143,438,78,178,-32,0,64,174+25*reach-45*lift-bob);
+      c.restore();
+    }
+    c.drawImage(deer,0,0,348,430,-174+sway,bob,348,430);
+    for(const leg of [-1,1]){
+      const lift=leg===1?right:left,reach=leg*extension;
+      const hock=396+bob+18*reach-16*lift;
+      const length=600+27*reach-64*lift-hock;
+      c.save();c.translate(sway+leg*45,hock);c.scale(leg,1);
+      // Keep the hoof at its original size as the hock bends.
+      c.rotate(-.10-.12*lift);
+      c.drawImage(deer,143,438,78,79,-51,0,78,length-98);
+      c.drawImage(deer,143,516,78,100,-51,length-100,78,100);
+      c.restore();
+    }
+    c.restore();
+  }
+  function drawTeam(px,py,travel,speed){
+    const unit=scale*.218, sway=Math.sin(travel*12)*speed,lean=clamp(target-x,-1,1);
+    const front=px+lean*unit*.14,ground=py-unit*.88;
     ellipse(px,py,unit*.43,unit*.064,'#2954a972');
     c.lineWidth=unit*.016;
     for(const s of [-1,1]){
-      const dx=front+s*unit*.25;
-      ellipse(dx,hoof,unit*.15,unit*.038,'#2954a967');
-      c.beginPath();c.moveTo(px+s*unit*.27,py-unit*.46);c.quadraticCurveTo(dx+s*.15*unit,hoof+.31*unit,dx,hoof-.27*unit);
+      const dx=front+s*unit*.25,phase=(travel*2.15+(s===1?.18:0))%1;
+      c.beginPath();c.moveTo(px+s*unit*.27,py-unit*.46);c.quadraticCurveTo(dx+s*.15*unit,ground+.31*unit,dx,ground-.27*unit);
       c.strokeStyle='#613426';c.stroke();
-      sprite('deer',dx,hoof-unit*(.055+.042*s*sway),unit*.70,s<0);
+      drawDeer(dx,ground,unit,s,phase,speed);
       for(let j=0;j<13;j++){
-        const p=(time*2.8+j*.231)%1;
-        ellipse(px+s*unit*(.31+p*(.1+.12*Math.sin(j*23))),py+unit*(.5*p-.02),unit*.024*(1-p),unit*.04*(1-p),'#ffffffdc');
+        const p=(travel*2.8+j*.231)%1;
+        ellipse(px+s*unit*(.31+p*(.1+.12*Math.sin(j*23))),py+unit*(.5*p-.02),unit*.024*(1-p)*speed,unit*.04*(1-p)*speed,'#ffffffdc');
       }
     }
     c.save();c.translate(px,py);c.rotate(lean*.11);
@@ -168,7 +225,7 @@ const Sprint = (() => {
       sparkle(tx,ty-sz*.89,sz*(.052+.018*Math.sin(t*10)));
       c.globalAlpha=1;
     }
-    drawTeam(px,py,t);
+    drawTeam(px,py,travel,1-finish);
   }
   function tick(now){
     if(mode!=='run')return;
