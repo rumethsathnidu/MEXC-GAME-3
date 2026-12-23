@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#03124c">
+<meta name="description" content="Take the reins in MEXC Santa’s Sprint. Dodge ten Christmas trees and deliver the last present.">
+<title>MEXC Santa’s Sprint</title>
+<link rel="icon" href="art/mark.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg style="display:none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+<symbol id="sound" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8m3-11q7 7 0 14"/></symbol>
+<symbol id="quiet" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zM16 9l6 6m0-6-6 6"/></symbol>
+<symbol id="full" viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"/></symbol>
+<symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" d="M6 4Q6 2 8 3l13 8q1.5 1 0 2L8 21q-2 1-2-1Z"/></symbol>
+<symbol id="pause" viewBox="0 0 24 24"><path stroke-width="4" d="M8 5v14m8-14v14"/></symbol>
+<symbol id="help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9 9a3 3 0 1 1 5 2.2Q12 12.4 12 14m0 3v.1"/></symbol>
+<symbol id="x" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M18.9 2H22l-7.6 8.7L23.3 22h-7l-5.5-7.2L4.5 22H1.3l8-9.2L.8 2h7.2l5 6.6zm-1.2 18h1.9L6.9 3.9h-2z"/></symbol>
+<symbol id="out" viewBox="0 0 24 24"><path d="M6 18 18 6M7 6h11v11"/></symbol>
+<symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+<symbol id="left" viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></symbol>
+<symbol id="down" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></symbol>
+<symbol id="link" viewBox="0 0 24 24"><path d="M10 14l4-4m-6 1-3 3a4 4 0 0 0 6 6l3-3m-4-10 3-3a4 4 0 0 1 6 6l-3 3"/></symbol>
+</svg>
+<audio id="music" preload="none" loop src="music.mp3"></audio>
+<main id="scene">
+  <div id="sky"><img id="village" src="art/village.webp" alt=""></div>
+  <div id="home">
+    <div class="flight">
+      <svg viewBox="0 0 800 400" class="trail" aria-hidden="true">
+        <defs><linearGradient id="shine"><stop stop-color="#63eaff" stop-opacity="0"/><stop offset=".65" stop-color="#91eaff"/><stop offset="1" stop-color="#fff"/></linearGradient></defs>
+        <path d="M5 365Q350 389 750 60Q405 382 5 365" fill="url(#shine)"/>
+        <path d="M35 380Q378 368 770 97M155 335Q410 309 725 52" stroke="url(#shine)" stroke-width="2" fill="none"/>
+      </svg>
+      <img id="hero" src="art/sleigh.webp" alt="Santa in blue waves from a sleigh pulled by two reindeer">
+    </div>
+    <div class="intro">
+      <h1><img id="titleArt" src="art/title.webp" alt="MEXC Santa’s Sprint"></h1>
+      <p class="tag">Sprint, dodge, deliver.</p>
+      <button class="primary start" id="join"><svg><use href="#play"/></svg>Start Sprint</button>
+      <button class="plain" id="instructions"><svg><use href="#help"/></svg>How to play</button>
+    </div>
+  </div>
+  <canvas hidden id="game" aria-label="Forest track. Steer left and right to avoid decorated trees."></canvas>
+  <canvas id="snow" aria-hidden="true"></canvas>
+  <header>
+    <img id="logo" src="art/mexc.svg" alt="MEXC">
+    <div id="actions">
+      <button class="round" id="audio" aria-label="Mute sound"><svg><use href="#sound"/></svg></button>
+      <button class="round" id="expand" aria-label="Full screen"><svg><use href="#full"/></svg></button>
+      <button class="round" id="pauseGame" hidden aria-label="Pause"><svg><use href="#pause"/></svg></button>
+    </div>
+  </header>
+  <div id="hud" hidden>
+    <div class="progress"><strong id="count" aria-live="polite">0 / 10</strong><div id="dots"></div><span class="gift" aria-label="Present"></span></div>
+    <button class="steer" aria-label="Move left" id="goLeft"><svg><use href="#left"/></svg></button>
+    <button class="steer" aria-label="Move right" id="goRight"><svg><use href="#left"/></svg></button>
+    <div id="hint" role="status"></div>
+  </div>
+</main>
+<dialog id="modal" aria-labelledby="heading">
+  <button class="round" id="closePanel" aria-label="Close"><svg><use href="#close"/></svg></button>
+  <h2 id="heading"></h2>
+  <section id="helpPanel">
+    <p>Guide Santa past <b>10 Christmas trees</b> to deliver the last present.</p>
+    <div class="directions"><kbd>←</kbd><kbd>→</kbd><span>Use the arrow keys or swipe left and right. Each move changes one lane.</span></div>
+    <p>Hit a tree? Retry that tree and keep your progress. There’s no timer or score.</p>
+    <button id="gotIt" class="primary">Got it</button>
+  </section>
+  <form id="entry" hidden>
+    <p id="note"></p>
+    <div class="task"><a id="profile" target="_blank" rel="noopener noreferrer"><svg><use href="#x"/></svg><span></span><svg><use href="#out"/></svg></a>
+      <label><input type="checkbox" required id="follow">I followed the account</label></div>
+    <div class="task"><a id="post" target="_blank" rel="noopener noreferrer"><svg><use href="#x"/></svg><span>Like &amp; repost the campaign post</span><svg><use href="#out"/></svg></a>
+      <label><input type="checkbox" required id="repost">I liked and reposted</label></div>
+    <div class="fields"><label>Display name<input type="text" required maxlength="32" id="player" autocomplete="nickname" placeholder="Your name" pattern=".*\S.*"></label>
+    <label>X username<input type="text" required id="handle" placeholder="@username" maxlength="16" autocapitalize="none" spellcheck="false" pattern="@?[a-zA-Z0-9_]{1,15}" title="Use 1–15 letters, numbers or underscores, with an optional @."></label></div>
+    <small id="privacy"></small>
+    <p id="error" role="alert"></p>
+    <button class="primary" id="launch"><svg><use href="#play"/></svg>Let’s ride</button>
+  </form>
+  <section id="breakPanel" hidden>
+    <p id="breakText"></p>
+    <button class="primary" id="resume"></button>
+    <button class="plain" id="quit">Back to start</button>
+  </section>
+  <section id="finish" hidden>
+    <img id="photo" alt="Your personalized Santa’s Sprint completion card">
+    <p id="status" role="status"></p>
+    <button class="plain" id="retrySave" hidden>Retry submission</button>
+    <a class="primary" id="share" target="_blank" rel="noopener noreferrer"><svg><use href="#x"/></svg>Share on X</a>
+    <div class="links"><a id="download" download="Santa-Sprint.jpg"><svg><use href="#down"/></svg>Save photo</a>
+    <button id="copy"><svg><use href="#link"/></svg>Copy photo link</button></div>
+    <input type="text" id="manualLink" readonly hidden aria-label="Your photo link">
+    <small id="shareHint"></small>
+    <button class="plain" id="again">Play again</button>
+  </section>
+</dialog>
+<script src="config.js"></script>
+<script src="game.js"></script>
+<script src="app.js"></script>
+</body></html>
