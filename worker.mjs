@@ -1,11 +1,12 @@
 import './public/config.js';
+const {treeCount,arrival,deliveryTime}=globalThis.COURSE;
 
 const idPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const json=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
 const fail=(status=400)=>json({error:'Request rejected'},status);
 const attemptLifetime=86400000;
 function route(){
-  const random=crypto.getRandomValues(new Uint8Array(9)),lanes=[0];
+  const random=crypto.getRandomValues(new Uint8Array(treeCount-1)),lanes=[0];
   for(const n of random)lanes.push([-1,0,1].filter(l=>l!==lanes.at(-1))[n%2]);
   return lanes;
 }
@@ -50,9 +51,12 @@ async function submit(data,db,campaign){
     LIMIT 1`).bind(data.token,campaign,data.token,campaign).first();
   if(a?.id)return json({id:a.id});
   const age=a?Date.now()-a.start_ms:Infinity;
-  if(age<20500||age>attemptLifetime)return fail(409);
+  if(age>attemptLifetime)return fail(409);
+  // Use the issued route so a run already in progress can still finish after an update.
   const lanes=JSON.parse(a.route);
-  if(!Array.isArray(data.safe)||data.safe.length!==10||
+  const duration=arrival(lanes.length-1)+deliveryTime;
+  if(age<duration*1000-500)return fail(409);
+  if(!Array.isArray(data.safe)||data.safe.length!==lanes.length||
     lanes.some((l,i)=>![-1,0,1].includes(data.safe[i])||data.safe[i]===l))return fail();
   const photo=readPhoto(data.image);
   if(!photo)return fail();
@@ -82,7 +86,7 @@ async function card(url,db,head){
 <meta name="twitter:image" content="${src}">
 <meta property="og:image" content="${src}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta property="og:title" content="I completed MEXC Santa’s Sprint!">
-<meta property="og:description" content="10 trees dodged. One present delivered. Take the reins and try it yourself.">
+<meta property="og:description" content="Trees dodged. Present delivered. Take the reins and try it yourself.">
 <style>body{margin:0;background:#021246;color:white;text-align:center;font:bold 18px system-ui}main{margin:8vh auto;width:min(92%,880px)}img{width:100%;border-radius:20px}a{color:white;display:inline-block;margin:16px 4px;padding:14px 20px;border-radius:36px;background:#0057ff;text-decoration:none}</style>
 <main><img src="${src}" alt="Personalized MEXC Santa’s Sprint completion card"><a href="/">Play Santa’s Sprint</a><a download="Santa-Sprint.jpg" href="${src}">Save photo</a></main></html>`,
   {headers:{...headers,'Content-Type':'text/html; charset=utf-8'}});

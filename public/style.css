@@ -72,8 +72,8 @@ form .primary{margin:18px 0 6px}
 #goLeft{left:5%}#goRight{right:5%}#goRight svg{transform:rotate(180deg)}
 .progress,#hint{position:absolute;left:50%;transform:translateX(-50%);text-align:center;background:#041952e8;border:1px solid #94d7ff91;padding:12px 20px;border-radius:32px;font-weight:750}
 .progress{top:max(env(safe-area-inset-top),clamp(18px,4vh,54px));left:var(--edge);transform:none;display:flex;gap:15px;align-items:center;white-space:nowrap}
-#dots{display:flex;gap:4px}
-#dots i{display:block;height:10px;width:clamp(7px,1.3vw,18px);background:#465c98;border-radius:6px}
+#dots{display:flex;width:clamp(120px,16vw,260px);gap:2px}
+#dots i{flex:1;height:10px;background:#465c98;border-radius:6px}
 #dots .on{background:#ffdc49;box-shadow:0 0 8px #ffab3b80}
 .gift{position:relative;width:20px;height:18px;border-radius:2px;background:linear-gradient(to right,#ef4045 40%,#ffdf55 40% 60%,#ef4045 60%);border-top:4px solid #ffd843;margin-top:3px}
 .gift:before{content:"∞";position:absolute;top:-22px;left:0;color:#ffdf55;font:900 24px Arial}
@@ -111,7 +111,7 @@ form .primary{margin:18px 0 6px}
 }
 @media(min-width:551px) and (max-width:760px) and (orientation:landscape){
  .progress{gap:8px;padding:7px 10px;font-size:14px}
- #dots{gap:3px}#dots i{width:6px}
+ #dots{width:15vw;gap:1px}
 }
 @media(max-aspect-ratio:11/10),(max-width:550px){
  .progress{left:50%;transform:translateX(-50%);top:max(64px,calc(10% + 5px),calc(env(safe-area-inset-top) + 52px));padding:9px 16px}

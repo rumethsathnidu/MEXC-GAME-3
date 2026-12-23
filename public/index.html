@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#03124c">
-<meta name="description" content="Take the reins in MEXC Santa’s Sprint. Dodge ten Christmas trees and deliver the last present.">
+<meta name="description" content="Take the reins in MEXC Santa’s Sprint. Dodge the Christmas trees and deliver the last present.">
 <title>MEXC Santa’s Sprint</title>
 <link rel="icon" href="art/mark.svg">
 <link rel="stylesheet" href="style.css">
@@ -55,7 +55,7 @@
     </div>
   </header>
   <div id="hud" hidden>
-    <div class="progress"><strong id="count" aria-live="polite">0 / 10</strong><div id="dots"></div><span class="gift" aria-label="Present"></span></div>
+    <div class="progress"><strong id="count" aria-live="polite"></strong><div id="dots"></div><span class="gift" aria-label="Present"></span></div>
     <button class="steer" aria-label="Move left" id="goLeft"><svg><use href="#left"/></svg></button>
     <button class="steer" aria-label="Move right" id="goRight"><svg><use href="#left"/></svg></button>
     <div id="hint" role="status"></div>
@@ -65,7 +65,7 @@
   <button class="round" id="closePanel" aria-label="Close"><svg><use href="#close"/></svg></button>
   <h2 id="heading"></h2>
   <section id="helpPanel">
-    <p>Guide Santa past <b>10 Christmas trees</b> to deliver the last present.</p>
+    <p>Guide Santa past <b><span id="treeCount"></span> Christmas trees</b> to deliver the last present.</p>
     <div class="directions"><kbd>←</kbd><kbd>→</kbd><span>Use the arrow keys or swipe left and right. Each move changes one lane.</span></div>
     <p>Hit a tree? Retry that tree and keep your progress. There’s no timer or score.</p>
     <button id="gotIt" class="primary">Got it</button>
