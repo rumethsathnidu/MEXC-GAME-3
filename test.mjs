@@ -16,9 +16,23 @@ assert.ok(demo.includes('src="data:audio/mpeg;base64,'+completion.toString('base
 for(const m of demo.matchAll(/<script>(.*?)<\/script>/gs)) new vm.Script(m[1]);
 
 // Drive the actual game loop with a virtual clock and no display.
-const {treeCount}=globalThis.COURSE;
-assert.equal(treeCount,20);
-function simulate(width,height,withHit,lastTree=0){
+const {treeCount,practiceLanes}=globalThis.COURSE;
+const positions=[-1,0,1];
+function checkRows(rows){
+  assert.equal(rows.length,20);
+  assert.equal(rows.flat().length,28);
+  assert.deepEqual(rows[0],[0]);
+  for(const [i,row] of rows.entries()){
+    assert.equal(row.length,practiceLanes[i].length);
+    assert.ok(row.length===1||row.length===2);
+    assert.equal(new Set(row).size,row.length);
+    assert.ok(row.every(l=>positions.includes(l)));
+    if(row.length===2)assert.equal(rows[i-1].length,1);
+  }
+}
+checkRows(practiceLanes);
+assert.equal(treeCount,28);
+function simulate(width,height,lanes,hitLane){
   let now=0,frame,finished=false,n=0,lane=0,hits=0,paused=0;
   let sleighX,clearedAt,safeX,retrying=false,trees=[];
   let house,previousHouse,spriteBottom;
@@ -47,17 +61,26 @@ function simulate(width,height,withHit,lastTree=0){
       assert.ok(!frame,'Only one game loop may run');frame=f;
     },cancelAnimationFrame:()=>{frame=null}};
   const game=vm.runInNewContext(read('public/game.js')+'\nSprint',ctx);
-  const lanes=globalThis.COURSE.practiceLanes.with(-1,lastTree);
+  let cleared=0;
   const dodge=()=>{
-    if(lane===lanes[n]){const d=lane===1?-1:1;game.steer(d);lane+=d}
+    const open=positions.filter(l=>!lanes[n].includes(l));
+    const goal=n===3&&hitLane!==undefined&&!hits?hitLane:
+      open.sort((a,b)=>Math.abs(a-lane)-Math.abs(b-lane))[0];
+    while(lane!==goal){const d=Math.sign(goal-lane);game.steer(d);lane+=d}
   };
   game.start(lanes,{
     clear(count,where){
-      assert.equal(count,++n);assert.notEqual(where,lanes[n-1]);assert.equal(where,lane);
-      if(n===treeCount)clearedAt=now;
-      if(n<treeCount&&(!withHit||n!==3))queueMove=true;
+      assert.ok(!lanes[n].includes(where));assert.equal(where,lane);
+      cleared+=lanes[n].length;
+      assert.equal(count,cleared);
+      n++;
+      if(n===lanes.length)clearedAt=now;
+      else queueMove=true;
     },
-    hit(count){assert.ok(withHit);assert.equal(count,3);hits++},
+    hit(count){
+      assert.equal(lane,hitLane);assert.equal(count,3);assert.equal(n,3);hits++;
+      assert.equal(trees.filter(h=>h===Math.max(...trees)).length,2);
+    },
     pause(){paused++},move(){},finish(){finished=true}
   });
   let queueMove=false;
@@ -74,14 +97,14 @@ function simulate(width,height,withHit,lastTree=0){
         'The house should approach continuously, including as the last tree passes');
       assert.ok(house.alpha>=previousHouse.alpha && house.alpha-previousHouse.alpha<.09);
     }else if(house){
-      assert.ok(n<treeCount && house.alpha<.09,'Fade in the house before clearing the final tree');
+      assert.ok(n<lanes.length && house.alpha<.09,'Fade in the house before clearing the final tree');
     }
     previousHouse=house;
     if(retrying){
       assert.ok(trees.length&&Math.max(...trees)<height*.2,'Retry must not redraw the cleared tree');
       retrying=false;
     }
-    if(n===treeCount){
+    if(n===lanes.length){
       if(now===clearedAt){
         assert.equal(house.alpha,1);
         safeX=sleighX;
@@ -97,12 +120,14 @@ function simulate(width,height,withHit,lastTree=0){
   assert.equal(canvases,2,'Reuse the background and deer canvases throughout the run');
   assert.ok(leftUp&&rightUp,'Hind legs should alternate');
   assert.ok(hooves.every(y=>y===hooves[0]),'All four hind hooves settle at the house');
-  assert.equal(n,treeCount);assert.ok(finished);assert.equal(paused,1);assert.equal(hits,+withHit);
+  assert.equal(cleared,treeCount);assert.ok(finished);assert.equal(paused,1);assert.equal(hits,Number(hitLane!==undefined));
   game.resume();assert.equal(frame,null);
-  if(!withHit)assert.ok(now>=39000&&now<39300);
+  if(!hits)assert.ok(now>=39000&&now<39300);
   console.log(width+' × '+height+' simulated in '+now/1000+'s, '+treeCount+' trees, '+hits+' retries, 1 pause');
 }
-simulate(1440,900,false);simulate(390,844,true);simulate(844,390,false,1);
+simulate(1440,900,practiceLanes);
+simulate(390,844,practiceLanes,0);
+simulate(844,390,practiceLanes.with(-1,[1]),1);
 
 // Run Worker requests against SQLite using the D1 method names.
 const db=new DatabaseSync(':memory:');db.exec(read('schema.sql'));
@@ -124,17 +149,22 @@ globalThis.CAMPAIGN.postUrl='';
 assert.equal((await post('begin')).status,403);
 globalThis.CAMPAIGN.postUrl='https://x.com/example/status/123';
 const {token,lanes}=await (await post('begin')).json();
-assert.equal(lanes.length,treeCount);assert.equal(lanes[0],0);
+checkRows(lanes);
+simulate(390,844,lanes);
 // Structural fixture for the header checks. Optionally exercise a real browser export.
 const photo=process.argv[2]?readFileSync(process.argv[2]):Buffer.concat([
   Buffer.from([255,216,255,192,0,17,8,2,118,4,176,3,1,34,0,2,17,1,3,17,1]),
   Buffer.from([255,218,0,12,3,1,0,2,17,3,17,0,63,0]),Buffer.alloc(2090),Buffer.from([255,217])
 ]);
-const data={token,name:'Test Player',handle:'test_player',follow:true,repost:true,safe:lanes.map(l=>l===0?1:0),image:photo.toString('base64')};
+const data={token,name:'Test Player',handle:'test_player',follow:true,repost:true,safe:lanes.map(row=>positions.find(l=>!row.includes(l))),image:photo.toString('base64')};
 assert.equal((await post('finish',data)).status,409);
 db.exec('UPDATE attempts SET start_ms=start_ms-22000');
 assert.equal((await post('finish',data)).status,409);
 db.exec('UPDATE attempts SET start_ms=start_ms-18000');
+for(const blocked of lanes[3]){
+  const unsafe=data.safe.with(3,blocked);
+  assert.equal((await post('finish',{...data,safe:unsafe})).status,400);
+}
 for(const invalid of [{follow:false},{repost:false},{handle:'!bad'},{safe:lanes},{safe:[1]},{name:''},
   {name:'a'.repeat(33)},{token:[token]},{image:'abc'},{image:photo.subarray(0,-2).toString('base64')}])
   assert.equal((await post('finish',{...data,...invalid})).status,400);

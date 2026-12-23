@@ -1,13 +1,25 @@
 import './public/config.js';
-const {treeCount,arrival,deliveryTime}=globalThis.COURSE;
+const {practiceLanes,arrival,deliveryTime}=globalThis.COURSE;
 
 const idPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const json=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
 const fail=(status=400)=>json({error:'Request rejected'},status);
 const attemptLifetime=86400000;
 function route(){
-  const random=crypto.getRandomValues(new Uint8Array(treeCount-1)),lanes=[0];
-  for(const n of random)lanes.push([-1,0,1].filter(l=>l!==lanes.at(-1))[n%2]);
+  const random=crypto.getRandomValues(new Uint8Array(practiceLanes.length));
+  const positions=[-1,0,1],lanes=[[0]];
+  let lastOpening;
+  for(let i=1;i<practiceLanes.length;i++){
+    if(practiceLanes[i].length===2){
+      // Vary the opening between pairs, with a single row in between.
+      const choices=positions.filter(l=>l!==lastOpening);
+      lastOpening=choices[random[i]%choices.length];
+      lanes.push(positions.filter(l=>l!==lastOpening));
+    }else{
+      const choices=positions.filter(l=>!lanes.at(-1).includes(l));
+      lanes.push([choices[random[i]%choices.length]]);
+    }
+  }
   return lanes;
 }
 // Bound the upload and check JPEG frame and scan headers. The pixels are user-supplied.
@@ -53,11 +65,12 @@ async function submit(data,db,campaign){
   const age=a?Date.now()-a.start_ms:Infinity;
   if(age>attemptLifetime)return fail(409);
   // Use the issued route so a run already in progress can still finish after an update.
-  const lanes=JSON.parse(a.route);
+  // Older attempts stored one lane number per row.
+  const lanes=JSON.parse(a.route).map(row=>Array.isArray(row)?row:[row]);
   const duration=arrival(lanes.length-1)+deliveryTime;
   if(age<duration*1000-500)return fail(409);
   if(!Array.isArray(data.safe)||data.safe.length!==lanes.length||
-    lanes.some((l,i)=>![-1,0,1].includes(data.safe[i])||data.safe[i]===l))return fail();
+    lanes.some((row,i)=>![-1,0,1].includes(data.safe[i])||row.includes(data.safe[i])))return fail();
   const photo=readPhoto(data.image);
   if(!photo)return fail();
   const receipt=await db.prepare(`

@@ -5,11 +5,11 @@ const Sprint = (() => {
   world.src='art/world.webp'; pine.src='art/pine.webp';
   const ready = () => Promise.all([world,pine,sky].map(i=>i.decode()));
   const rects = {santa:[104,2,430,614],tree:[48,619,526,633],house:[627,619,599,631]};
-  const {treeCount,arrival,deliveryTime}=globalThis.COURSE;
-  const lastTree=treeCount-1,end=arrival(lastTree);
+  const {practiceLanes,arrival,deliveryTime}=globalThis.COURSE;
+  const lastRow=practiceLanes.length-1,end=arrival(lastRow);
   const treeExit=.59, tossStart=.44;
   const clamp=(v,l,h)=>Math.min(h,Math.max(l,v));
-  let w,h,horizon,lane,scale,elapsed,last,x,target,passed,route,mode='off',events,animation;
+  let w,h,horizon,lane,scale,elapsed,last,x,target,passed,cleared,route,mode='off',events,animation;
   let background,shade,finishLane,firstVisible;
   const snowOffsets=Array.from({length:135},(_,i)=>Math.sin(i*648.78)*1.4);
   function resize(){
@@ -224,18 +224,19 @@ const Sprint = (() => {
         if(p>.93)for(let j=0;j<14;j++)sparkle(w/2+Math.cos(j*2.7)*sz*.36,door-sz*(.35+Math.sin(j*2.7)*.35),scale*.012);
       }
     }
-    for(let j=Math.min(lastTree,passed+2);j>=Math.max(firstVisible,passed-1);j--){
+    for(let j=Math.min(lastRow,passed+2);j>=Math.max(firstVisible,passed-1);j--){
       const dt=arrival(j)-t;
       if(dt < -treeExit||dt>viewDistance) continue;
       const f=perspective(dt),ty=yAt(f);
-      // As the camera follows Santa past a center tree, its branches sweep away from his lane.
-      const parallax=j===lastTree&&route[j]===0 ? x*Math.max(0,f-.9)*.8 : 0;
-      const tx=w/2+lane*(route[j]*f-parallax);
-      // Fade the previous obstacle once it leaves the sleigh's plane.
-      c.globalAlpha=clamp((dt+treeExit)*4,0,1)*visibility(dt);
       const sz=Math.min(scale*.37,lane*1.28)*f;
-      ellipse(tx,ty,sz*.41,sz*.065,'#234cac72');sprite('tree',tx,ty,sz);
-      sparkle(tx,ty-sz*.89,sz*(.052+.018*Math.sin(t*10)));
+      c.globalAlpha=clamp((dt+treeExit)*4,0,1)*visibility(dt);
+      for(const blocked of route[j]){
+        // Sweep the final center tree away from Santa's lane as he passes.
+        const parallax=j===lastRow&&blocked===0 ? x*Math.max(0,f-.9)*.8 : 0;
+        const tx=w/2+lane*(blocked*f-parallax);
+        ellipse(tx,ty,sz*.41,sz*.065,'#234cac72');sprite('tree',tx,ty,sz);
+        sparkle(tx,ty-sz*.89,sz*(.052+.018*Math.sin(t*10)));
+      }
       c.globalAlpha=1;
     }
     drawTeam(px,py,travel,1-finish);
@@ -244,18 +245,20 @@ const Sprint = (() => {
     if(mode!=='run')return;
     const delta=clamp((now-last)/1000,0,.06);last=now;
     elapsed+=delta;
-    if(passed===treeCount){
+    if(passed===route.length){
       // Stay in the safe lane until the last tree is gone, then ease in for the toss.
       const p=clamp((elapsed-end-treeExit)/(deliveryTime*tossStart-treeExit),0,1);
       target=finishLane*(1-p*p*(3-2*p));
     }
     x+=clamp(target-x,-delta*6.6,delta*6.6);
-    if(passed<treeCount && elapsed>=arrival(passed)){
-      if(Math.abs(route[passed]-x)<.55){
-        draw();mode='hit';events.hit(passed);return;
+    if(passed<route.length && elapsed>=arrival(passed)){
+      const row=route[passed];
+      if(row.some(blocked=>Math.abs(blocked-x)<.55)){
+        draw();mode='hit';events.hit(cleared);return;
       }
-      passed++;events.clear(passed, Math.round(x));
-      if(passed===treeCount)target=finishLane=Math.round(x);
+      passed++;cleared+=row.length;
+      events.clear(cleared,Math.round(x));
+      if(passed===route.length)target=finishLane=Math.round(x);
     }
     draw();
     if(elapsed>=end+deliveryTime){mode='done';events.finish();return}
@@ -275,14 +278,14 @@ const Sprint = (() => {
     press=undefined;mode='paused';cancelAnimationFrame(animation);events.pause();
   }
   function steer(n){
-    if(mode!=='run'||passed===treeCount)return;
+    if(mode!=='run'||passed===route.length)return;
     const next=clamp(target+n,-1,1);
     if(next===target)return;
     target=next;events.move();
   }
   function start(lanes,callbacks){
     stop();
-    route=lanes;events=callbacks;elapsed=0;x=target=passed=firstVisible=0;
+    route=lanes;events=callbacks;elapsed=0;x=target=passed=cleared=firstVisible=0;
     mode='paused';resize();resume();
   }
   function stop(){cancelAnimationFrame(animation);press=undefined;mode='off'}

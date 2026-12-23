@@ -9,7 +9,7 @@ $('post').href=cfg.postUrl||profileUrl;
 if(!cfg.postUrl)$('post').querySelector('span').textContent='Like & repost · Post coming soon';
 $('note').textContent=practice?'Practice mode · Try both checkboxes to preview entry.':'Complete both tasks on X, then confirm below.';
 $('privacy').textContent=practice?'Practice runs stay on this device. No campaign entry is submitted.':'Organizers receive your name, X username and confirmations when you finish. Your share link shows your display name only.';
-const {treeCount}=globalThis.COURSE;
+const {treeCount,practiceLanes}=globalThis.COURSE;
 $('treeCount').textContent=treeCount;
 $('dots').innerHTML='<i></i>'.repeat(treeCount);
 let muted=false,ac, riding=false;
@@ -143,9 +143,10 @@ $('entry').onsubmit=async e=>{
   sound();prepareCompletion();music.currentTime=0;soundtrack(true);pending=true;$('error').textContent='';$('launch').disabled=true;$('closePanel').hidden=true;
   try{
     await Promise.all([Sprint.ready(),$('hero').decode(),$('titleArt').decode(),$('logo').decode()]);
-    session=practice?{lanes:globalThis.COURSE.practiceLanes}:await api('begin',{});
-    if(!Array.isArray(session.lanes)||session.lanes.length!==treeCount||
-       session.lanes.some(l=>![-1,0,1].includes(l))||(!practice&&!session.token))throw new Error('Invalid route');
+    session=practice?{lanes:practiceLanes}:await api('begin',{});
+    if(!Array.isArray(session.lanes)||session.lanes.length!==practiceLanes.length||
+       session.lanes.some((row,i)=>!Array.isArray(row)||row.length!==practiceLanes[i].length||
+         new Set(row).size!==row.length||row.some(l=>![-1,0,1].includes(l)))||(!practice&&!session.token))throw new Error('Invalid route');
     identity={name,handle,follow:$('follow').checked,repost:$('repost').checked};
     run={safe:[]};modal.close();active=null;
     $('home').hidden=$('sky').hidden=$('expand').hidden=true;
@@ -154,7 +155,7 @@ $('entry').onsubmit=async e=>{
     progress(0);$('hint').textContent=matchMedia('(pointer:coarse)').matches?'Swipe or tap the arrows':'Use ← and → to steer';
     tone(523);tone(659,.28,.11);tone(784,.36,.22);
     Sprint.start(session.lanes,{
-      hit(n){soundtrack(false);tone(240,.4);tone(157,.38,.16);$('breakText').textContent='You’ve cleared '+n+' of '+treeCount+' trees. Change lanes to get past this one.';$('resume').textContent='Retry this tree';panel('breakPanel','Snowy detour!')},
+      hit(n){soundtrack(false);tone(240,.4);tone(157,.38,.16);$('breakText').textContent='You’ve cleared '+n+' of '+treeCount+' trees. Steer into an open lane to clear this row.';$('resume').textContent='Retry this row';panel('breakPanel','Snowy detour!')},
       pause(){soundtrack(false);$('breakText').textContent='Your sleigh is waiting.';$('resume').textContent='Resume';panel('breakPanel','Sprint paused')},
       move(){$('hint').textContent='';tone(440,.1)},
       clear(n,lane){run.safe.push(lane);progress(n);tone(784,.21);tone(1046,.3,.09);if(n===treeCount)$('hint').textContent='Delivering the present…'},
