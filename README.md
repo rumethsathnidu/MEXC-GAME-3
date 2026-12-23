@@ -100,4 +100,4 @@ The `participants` view includes display name, X handle, confirmation flags, cam
 
 Open `MEXC-Santas-Sprint.html` for private practice. No campaign entry is sent. To update the finish sound, replace the root `game-completion.mp3` and run `node build.mjs`. It copies the clip to `public/` and embeds the assets in the standalone file. Edit the source files and rebuild instead of editing generated HTML.
 
-`node test.mjs` runs the game with a simulated canvas and tests the Worker against in-memory SQLite. Pass a saved game JPEG as an optional argument to test its round trip. Keep the supplied horizontal logo left aligned with clear space per the [MEXC brand guide](https://www.mexc.com/brand-guidelines).
+`node test.mjs` runs the game with a simulated canvas and tests the Worker against in-memory SQLite. Pass a saved game JPEG as an optional argument to test its round trip. The MEXC logo is centered in the game header on desktop and mobile. Preserve the supplied artwork and leave clear space around it. See the [MEXC brand guide](https://www.mexc.com/brand-guidelines).
