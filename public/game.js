@@ -9,7 +9,8 @@ const Sprint = (() => {
   const treeExit=.59, deliveryTime=2.35, tossStart=.44;
   const clamp=(v,l,h)=>Math.min(h,Math.max(l,v));
   let w,h,horizon,lane,scale,elapsed,last,x,target,passed,route,mode='off',events,animation;
-  let background,finishLane;
+  let background,shade,finishLane,firstVisible;
+  const snowOffsets=Array.from({length:135},(_,i)=>Math.sin(i*648.78)*1.4);
   function resize(){
     w=innerWidth;h=innerHeight;
     const d=Math.min(2,devicePixelRatio,Math.sqrt(2600000/(w*h)));
@@ -18,7 +19,9 @@ const Sprint = (() => {
     horizon=h*(w<h ? .34 : .32);
     if(!sky.naturalWidth) return;
     // Cache the static distant landscape and icy road at the current display resolution.
-    background=document.createElement('canvas');background.width=track.width;background.height=track.height;
+    background??=document.createElement('canvas');background.width=track.width;background.height=track.height;
+    shade=c.createLinearGradient(0,0,0,h*.23);
+    shade.addColorStop(0,'#001347d4');shade.addColorStop(.5,'#00134773');shade.addColorStop(1,'#00134700');
     const b=background.getContext('2d'); b.scale(d,d);
     const bw=Math.max(w,horizon*2.03),bh=bw*sky.naturalHeight/sky.naturalWidth;
     b.drawImage(sky,(w-bw)*.66,horizon-bh*.91,bw,bh);
@@ -72,12 +75,13 @@ const Sprint = (() => {
   const yAt=f=>horizon+(.735*h-horizon)*f;
   function drawForest(time){
     // Near objects rush by faster. A second row fills the outer edges on wide screens.
+    const distance=time*2.45,whole=Math.floor(distance),phase=distance-whole;
     for(let i=19;i>=0;i--){
-      const depth=(i+(1-(time*2.45%1)))*.37-.55,f=1/(1+depth);
+      const depth=(i+1-phase)*.37-.55,f=1/(1+depth);
       if(f>1.95)continue;
       const py=yAt(f);
       for(const s of [-1,1]){
-        const k=i+Math.floor(time*2.45)+(s===1?7:0);
+        const k=i+whole+(s===1?7:0);
         const wave=Math.sin(k*83.37);
         const tx=w*.5+s*f*(lane*1.73+scale*(.20+.055*wave));
         const th=scale*f*(.76+.19*Math.cos(k*22.4));
@@ -93,9 +97,10 @@ const Sprint = (() => {
         if(k%3===0)lamp(w*.5+s*f*lane*1.64,py,Math.min(scale*.177,lane*.58)*f);
       }
     }
-    for(let i=0;i<135;i++){
+    for(let i=0;i<snowOffsets.length;i++){
       const f=.16+1.6*((i*.754877+time*.45)%1)**2;
-      const px=w*.5+lane*f*(Math.sin(i*648.78)*1.4),py=yAt(f);
+      const px=w*.5+lane*f*snowOffsets[i],py=yAt(f);
+      if(py>h+8||px < -8||px>w+8)continue;
       if(i%13===0)sparkle(px,py,4*f);
       else ellipse(px,py,4*f,1.25*f,'#fff9');
     }
@@ -123,8 +128,6 @@ const Sprint = (() => {
     c.drawImage(background,0,0,w,h);
     const t=elapsed,finish=clamp((t-end)/deliveryTime,0,1);
     drawForest(t-deliveryTime*.5*finish*finish);
-    const shade=c.createLinearGradient(0,0,0,h*.23);
-    shade.addColorStop(0,'#001347d4');shade.addColorStop(.5,'#00134773');shade.addColorStop(1,'#00134700');
     c.fillStyle=shade;c.fillRect(0,0,w,h*.23);
     let px=w/2+x*lane,py=h*.922;
     if(passed===10){
@@ -141,7 +144,7 @@ const Sprint = (() => {
         if(p>.93)for(let j=0;j<14;j++)sparkle(w/2+Math.cos(j*2.7)*sz*.36,door-sz*(.35+Math.sin(j*2.7)*.35),scale*.012);
       }
     }
-    for(let j=Math.min(9,passed+2);j>=Math.max(0,passed-1);j--){
+    for(let j=Math.min(9,passed+2);j>=Math.max(firstVisible,passed-1);j--){
       const dt=arrival(j)-t;
       if(dt < -treeExit||dt>4.5) continue;
       const f=1/(1+dt*.97),ty=yAt(f);
@@ -179,12 +182,17 @@ const Sprint = (() => {
     animation=requestAnimationFrame(tick);
   }
   function resume(){
-    if(mode==='hit')elapsed=arrival(passed)-1.65;
+    if(mode!=='hit'&&mode!=='paused')return;
+    if(mode==='hit'){
+      elapsed=arrival(passed)-1.65;
+      firstVisible=passed;
+    }
     mode='run';last=performance.now();animation=requestAnimationFrame(tick);
+    if(document.hidden)pause();
   }
   function pause(){
     if(mode!=='run')return;
-    mode='paused';cancelAnimationFrame(animation);events.pause();
+    press=undefined;mode='paused';cancelAnimationFrame(animation);events.pause();
   }
   function steer(n){
     if(mode!=='run'||passed===10)return;
@@ -193,10 +201,11 @@ const Sprint = (() => {
     target=next;events.move();
   }
   function start(lanes,callbacks){
-    route=lanes;events=callbacks;elapsed=0;x=target=passed=0;
-    resize();draw();resume();
+    stop();
+    route=lanes;events=callbacks;elapsed=0;x=target=passed=firstVisible=0;
+    mode='paused';resize();resume();
   }
-  function stop(){cancelAnimationFrame(animation);mode='off'}
+  function stop(){cancelAnimationFrame(animation);press=undefined;mode='off'}
   addEventListener('resize',()=>{if(mode!=='off')resize()});
   document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
   addEventListener('keydown',e=>{
@@ -208,11 +217,14 @@ const Sprint = (() => {
     }
   });
   let press;
-  track.onpointerdown=e=>{press=e.clientX;track.setPointerCapture(e.pointerId)};
+  track.onpointerdown=e=>{
+    if(mode!=='run'||!e.isPrimary||e.button!==0)return;
+    press=e.clientX;track.setPointerCapture(e.pointerId);
+  };
   track.onpointermove=e=>{
-    if(press===undefined||Math.abs(e.clientX-press)<24)return;
+    if(!e.isPrimary||press===undefined||Math.abs(e.clientX-press)<24)return;
     steer(Math.sign(e.clientX-press));press=undefined;
   };
-  track.onpointercancel=track.onpointerup=()=>{press=undefined};
+  track.onlostpointercapture=track.onpointercancel=track.onpointerup=e=>{if(e.isPrimary)press=undefined};
   return {start,ready,pause,resume,steer,stop};
 })();

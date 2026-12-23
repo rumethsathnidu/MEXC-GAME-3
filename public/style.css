@@ -63,6 +63,7 @@ form .primary{margin:18px 0 6px}
 #photo{width:100%;border-radius:14px;margin-top:18px;display:block;border:1px solid #a5d4ff4f}
 .links{justify-content:space-evenly;font-size:14px;margin:16px 0 5px;min-height:42px}
 #status{font-size:15px}
+#manualLink{margin-bottom:14px}
 #retrySave{margin:0 auto 10px;color:#ffe08d}
 #again{margin:8px auto -12px}
 #hud{pointer-events:none}

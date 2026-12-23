@@ -57,7 +57,7 @@ $('audio').onclick=()=>{
   $('audio').setAttribute('aria-label',muted?'Enable sound':'Mute sound');
   soundtrack(riding);
   completion.muted=muted;
-  if(muted)ac?.suspend();else{sound();tone(781)}
+  if(muted)ac?.suspend();else{sound();if(riding)prepareCompletion();tone(781)}
 };
 const full=document.fullscreenEnabled;
 $('expand').hidden=!full;
@@ -65,17 +65,20 @@ $('expand').onclick=async()=>{
   try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{$('expand').hidden=true}
 };
 document.onfullscreenchange=()=>$('expand').setAttribute('aria-label',document.fullscreenElement?'Exit full screen':'Full screen');
-let showSnow=true;
 function snowfall(){
   const canvas=$('snow'),ctx=canvas.getContext('2d');
-  let flakes=[],previous=0;
-  function size(){
+  let flakes=[],previous=0,frame;
+  function sync(){
+    cancelAnimationFrame(frame);
+    canvas.hidden=motion.matches||$('home').hidden;
+    if(canvas.hidden)return;
     canvas.width=innerWidth;canvas.height=innerHeight;
     flakes=Array.from({length:Math.min(155,innerWidth*.115)},()=>[Math.random()*innerWidth,Math.random()*innerHeight,Math.random()*1.65+.4]);
+    frame=requestAnimationFrame(draw);
   }
   function draw(t){
-    requestAnimationFrame(draw);
-    if(!showSnow||motion.matches||t-previous<33)return;
+    frame=requestAnimationFrame(draw);
+    if(t-previous<33)return;
     const dt=Math.min(t-previous,65)*.001;previous=t;
     ctx.clearRect(0,0,canvas.width,canvas.height);
     for(const p of flakes){
@@ -86,9 +89,10 @@ function snowfall(){
       ctx.beginPath();ctx.arc(...p,0,Math.PI*2);ctx.fill();
     }
   }
-  size();addEventListener('resize',size);requestAnimationFrame(draw);
+  sync();addEventListener('resize',sync);motion.addEventListener('change',sync);
+  return sync;
 }
-snowfall();
+const syncSnow=snowfall();
 let active,session,identity,run,photoURL,pending=false;
 function panel(id,heading){
   active=id;
@@ -110,7 +114,9 @@ function home(){
   completionSource?.stop();completionSource=null;completion.pause();
   soundtrack(false);Sprint.stop();modal.close();$('home').hidden=false;$('sky').hidden=false;
   $('hud').hidden=$('game').hidden=$('pauseGame').hidden=true;
-  $('expand').hidden=!full;showSnow=true;active=null;
+  $('expand').hidden=!full;syncSnow();active=null;
+  session=identity=run=photoURL=null;
+  $('photo').removeAttribute('src');$('download').removeAttribute('href');$('manualLink').value='';
 }
 $('quit').onclick=home;
 $('again').onclick=()=>{home();panel('entry','Join the sprint')};
@@ -120,7 +126,7 @@ function progress(n){
 }
 async function api(action,body){
   const res=await fetch('/api/'+action,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(15000)});
-  if(!res.ok)throw new Error('Request failed');
+  if(!res.ok)throw Object.assign(new Error('Request failed'),{status:res.status});
   return res.json();
 }
 function resetField(e){e.target.setCustomValidity('')}
@@ -129,18 +135,20 @@ $('entry').onsubmit=async e=>{
   e.preventDefault();if(pending)return;
   const name=$('player').value.trim().normalize('NFC'),handle=$('handle').value.replace(/^@/,'');
   if(!$('follow').checked||!$('repost').checked||!/^\w{1,15}$/.test(handle))return;
-  if(!name||/[\x00-\x1F\x7f\u202A-\u202E\u2066-\u2069]/u.test(name)){
-    $('player').setCustomValidity('Please enter a display name without control characters.');$('player').reportValidity();return;
+  if(!name||name.length>32||/[\x00-\x1F\x7f\u202A-\u202E\u2066-\u2069]/u.test(name)){
+    $('player').setCustomValidity('Use 1–32 characters without control characters.');$('player').reportValidity();return;
   }
   sound();prepareCompletion();music.currentTime=0;soundtrack(true);pending=true;$('error').textContent='';$('launch').disabled=true;$('closePanel').hidden=true;
   try{
     await Promise.all([Sprint.ready(),$('hero').decode(),$('titleArt').decode(),$('logo').decode()]);
     session=practice?{lanes:[0,1,-1,0,-1,1,0,1,-1,0]}:await api('begin',{});
+    if(!Array.isArray(session.lanes)||session.lanes.length!==10||
+       session.lanes.some(l=>![-1,0,1].includes(l))||(!practice&&!session.token))throw new Error('Invalid route');
     identity={name,handle,follow:$('follow').checked,repost:$('repost').checked};
     run={safe:[]};modal.close();active=null;
     $('home').hidden=$('sky').hidden=$('expand').hidden=true;
     $('hud').hidden=$('game').hidden=$('pauseGame').hidden=false;
-    showSnow=false;$('snow').width=innerWidth;
+    syncSnow();
     progress(0);$('hint').textContent=matchMedia('(pointer:coarse)').matches?'Swipe or tap the arrows':'Use ← and → to steer';
     tone(523);tone(659,.28,.11);tone(784,.36,.22);
     Sprint.start(session.lanes,{
@@ -150,13 +158,16 @@ $('entry').onsubmit=async e=>{
       clear(n,lane){run.safe.push(lane);progress(n);tone(784,.21);tone(1046,.3,.09);if(n===10)$('hint').textContent='Delivering the present…'},
       finish
     });
-  }catch(err){soundtrack(false);console.error(err);$('error').textContent='Couldn’t start the sprint. Check the connection and try again.'}
-  finally{pending=false;$('launch').disabled=false;$('closePanel').hidden=false}
+  }catch(err){
+    soundtrack(false);
+    if(!modal.open){home();panel('entry','Join the sprint')}
+    $('error').textContent=err.status===403?'Campaign unavailable. Refresh this page to check for updates.':'Couldn’t start the sprint. Check the connection and try again.';
+  }finally{pending=false;$('launch').disabled=false;$('closePanel').hidden=active==='breakPanel'}
 };
 $('pauseGame').onclick=Sprint.pause;
 $('resume').onclick=()=>{modal.close();active=null;soundtrack(true);Sprint.resume()};
 $('goLeft').onclick=()=>Sprint.steer(-1);$('goRight').onclick=()=>Sprint.steer(1);
-async function makePhoto(){
+function makePhoto(){
   const cv=document.createElement('canvas');cv.width=1200;cv.height=630;
   const b=cv.getContext('2d'),sky=$('village');
   b.drawImage(sky,0,0,1200,630);
@@ -174,7 +185,12 @@ async function makePhoto(){
   line('Challenge completed!',36,500,'white');
   line('10 trees dodged. Present delivered.',25,548,'#d4ecff');
   if(practice)line('PRACTICE RUN',17,597,'#ffdc56');
-  return cv.toDataURL('image/jpeg',.88);
+  const prefix='data:image/jpeg;base64,';
+  for(const quality of [.88,.75,.6]){
+    const jpeg=cv.toDataURL('image/jpeg',quality);
+    if(jpeg.startsWith(prefix)&&jpeg.length-prefix.length<=640000)return jpeg;
+  }
+  throw new Error('Could not export the completion card');
 }
 function xIntent(link){
   const url=new URL('https://twitter.com/intent/tweet');
@@ -183,35 +199,60 @@ function xIntent(link){
   $('share').href=url.href;
 }
 async function save(){
-  pending=true;$('retrySave').hidden=$('again').hidden=$('closePanel').hidden=true;
-  $('status').textContent='Saving your completion…';
+  if(pending)return;
+  pending=true;$('retrySave').hidden=$('again').hidden=$('closePanel').hidden=$('share').hidden=true;
+  $('status').textContent='Preparing your photo…';
   try{
+    if($('photo').hidden){
+      $('photo').src=$('download').href=makePhoto();
+      $('download').download='Santa-Sprint-'+identity.handle+'.jpg';
+      $('photo').hidden=$('download').hidden=false;
+    }
+    if(practice){
+      $('status').textContent='Practice complete. No campaign entry was sent.';
+      $('shareHint').textContent='Save your photo and attach it to your post on X. Live photo links are available during the campaign.';
+      return;
+    }
+    $('status').textContent='Saving your completion…';
     const {id}=await api('finish',{...identity,...run,token:session.token,image:$('photo').src.split(',')[1]});
     if(!/^[0-9a-f-]{36}$/.test(id))throw new Error('Invalid receipt');
     photoURL=location.origin+'/photo/'+id+'.jpg';
     xIntent(location.origin+'/s/'+id);$('status').textContent='Your campaign entry is saved.';
     $('copy').hidden=false;$('shareHint').textContent='Your X post includes a link to this card. You can also save and attach the photo.';
-  }catch{
-    $('status').textContent='Entry not saved yet. Retry before leaving this screen.';$('retrySave').hidden=false;
-    $('shareHint').textContent='Save your photo and attach it to your post.';
+  }catch(err){
+    const expired=err.status===409||err.status===403;
+    const missing=$('photo').hidden;
+    $('retrySave').hidden=expired;
+    $('retrySave').textContent=missing?'Retry photo':'Retry submission';
+    $('status').textContent=missing?'Couldn’t create your photo. Try again.':
+      expired?'This run is no longer valid. Refresh the page to start again.':
+      'Entry not confirmed. Retry before leaving this screen.';
+    $('shareHint').textContent=missing?'':'Save your photo and attach it to your post.';
   }finally{
     $('share').hidden=$('again').hidden=$('closePanel').hidden=pending=false;
   }
 }
-async function finish(){
+function finish(){
   soundtrack(false);
   playCompletion();
   $('hint').textContent='';$('pauseGame').hidden=true;
-  $('photo').src=$('download').href=await makePhoto();$('download').download='Santa-Sprint-'+identity.handle+'.jpg';
-  $('retrySave').hidden=$('copy').hidden=$('manualLink').hidden=true;
+  $('photo').hidden=$('download').hidden=$('retrySave').hidden=$('copy').hidden=$('manualLink').hidden=true;
   $('shareHint').textContent='';xIntent(cfg.postUrl);panel('finish','Present delivered!');
-  if(practice){
-    $('status').textContent='Practice complete. No campaign entry was sent.';
-    $('shareHint').textContent='Save your photo and attach it to your post on X. Live photo links are available during the campaign.';
-  }else{$('share').hidden=true;await save()}
+  save();
 }
 $('retrySave').onclick=save;
 $('copy').onclick=async()=>{
-  try{await navigator.clipboard.writeText(photoURL);$('shareHint').textContent='Photo link copied!'}
-  catch{$('manualLink').hidden=false;$('manualLink').value=photoURL;$('manualLink').select()}
+  const link=photoURL;
+  if(!link)return;
+  try{
+    await navigator.clipboard.writeText(link);
+    if(photoURL!==link)return;
+    $('manualLink').hidden=true;
+    $('shareHint').textContent='Photo link copied!';
+  }catch{
+    if(photoURL!==link)return;
+    $('shareHint').textContent='Copy the selected photo link above.';
+    const field=$('manualLink');
+    field.hidden=false;field.value=link;field.focus();field.select();
+  }
 };
