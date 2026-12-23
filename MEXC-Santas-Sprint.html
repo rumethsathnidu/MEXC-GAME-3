@@ -872,8 +872,14 @@ function makePhoto(){
 }
 function xIntent(link){
   const url=new URL('https://twitter.com/intent/tweet');
-  url.searchParams.set('text','I completed MEXC Santa’s Sprint! 🎄 '+treeCount+' trees dodged and one present delivered. Can you make the delivery too? @'+profile+' #'+cfg.hashtag);
-  if(link)url.searchParams.set('url',link);
+  const message=[
+    'Just completed MEXC Santa’s Sprint 🎅',
+    treeCount+' trees dodged & Delivered the present 🎁',
+    'Join the fun and grab your chance to win upto $100 in rewards by @'+profile,
+    '#'+cfg.hashtag
+  ].join('\n\n');
+  // Keep the link on its own line directly below the hashtag.
+  url.searchParams.set('text',link?message+'\n'+link:message);
   $('share').href=url.href;
 }
 async function save(){
