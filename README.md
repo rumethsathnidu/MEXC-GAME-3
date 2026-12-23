@@ -13,14 +13,14 @@ The web build uses plain JavaScript, Canvas 2D, CSS, Web Audio and local artwork
 ## Set up the campaign
 
 1. In `public/config.js`, set the account in `profile`, the full published X status URL in `postUrl`, and the campaign hashtag without the # in `hashtag`. Keep the URL blank until you want real entries. Both the client and Worker read this file.
-2. Use a current Node.js release with npm. In the project directory, sign in and create a Cloudflare D1 database.
+2. Use a current Node.js release with npm. Sign in to the Cloudflare account that owns the Worker and check the existing D1 database.
 
 ```sh
 npx wrangler login
-npx wrangler d1 create santas-sprint
+npx wrangler d1 info santas-sprint
 ```
 
-3. In `wrangler.jsonc`, replace REPLACE_WITH_D1_DATABASE_ID with the returned ID. Keep a single binding named DB. If Wrangler offers to write a second binding, decline it.
+3. Confirm that the database UUID matches `database_id` in `wrangler.jsonc`. If setting up a new account, create `santas-sprint` in the D1 dashboard and update the existing `DB` binding with its UUID.
 4. Initialize a **local** database and test the flow locally with a configured post URL. Use test names only.
 
 ```sh
