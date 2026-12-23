@@ -2,8 +2,9 @@
 const Sprint = (() => {
   const track = document.querySelector('#game'), c = track.getContext('2d');
   const world = new Image(), pine = new Image(), sky = document.querySelector('#village');
+  const gift=document.querySelector('#gift');
   world.src='art/world.webp'; pine.src='art/pine.webp';
-  const ready = () => Promise.all([world,pine,sky].map(i=>i.decode()));
+  const ready = () => Promise.all([world,pine,sky,gift].map(i=>i.decode()));
   const rects = {santa:[104,2,430,614],tree:[48,619,526,633],house:[627,619,599,631]};
   const {practiceLanes,arrival,deliveryTime}=globalThis.COURSE;
   const lastRow=practiceLanes.length-1,end=arrival(lastRow);
@@ -216,11 +217,11 @@ const Sprint = (() => {
       c.globalAlpha=1;
       const p=clamp((finish-tossStart)/.47,0,1);
       if(p>0){
-        c.save();c.translate(px+(w/2-px)*p,py-scale*.16+(door-py+scale*.12)*p-Math.sin(p*Math.PI)*h*.32);
-        c.rotate(p*Math.PI*2);const u=scale*(.08-p*.018);c.scale(u,u);
-        c.fillStyle='#156bff';c.fillRect(-.5,-.42,1,.85);c.fillRect(-.55,-.5,1.1,.24);
-        c.fillStyle='#fff';c.fillRect(-.1,-.50,.2,.94);c.fillRect(-.55,-.38,1.1,.12);
-        ellipse(-.15,-.56,.18,.105,'#fff');ellipse(.15,-.56,.18,.105,'#fff');c.restore();
+        const gh=scale*(.115-p*.034),gw=gh*gift.naturalWidth/gift.naturalHeight;
+        const launch=py-scale*.16,landing=ground+18*u-gh/2;
+        c.save();c.translate(px+(w/2-px)*p,launch+(landing-launch)*p-Math.sin(p*Math.PI)*h*.32);
+        c.rotate(.27*Math.sin(p*Math.PI*2));
+        c.drawImage(gift,-gw/2,-gh/2,gw,gh);c.restore();
         if(p>.93)for(let j=0;j<14;j++)sparkle(w/2+Math.cos(j*2.7)*sz*.36,door-sz*(.35+Math.sin(j*2.7)*.35),scale*.012);
       }
     }

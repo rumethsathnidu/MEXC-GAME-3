@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="224" viewBox="0 0 200 224">
+  <defs>
+    <linearGradient id="blue" x2=".85" y2="1">
+      <stop stop-color="#266eff"/><stop offset=".5" stop-color="#064bf0"/><stop offset="1" stop-color="#0029b6"/>
+    </linearGradient>
+    <linearGradient id="side">
+      <stop stop-color="#001c86"/><stop offset="1" stop-color="#0447ed"/>
+    </linearGradient>
+    <linearGradient id="pearl" x2="1" y2=".2">
+      <stop stop-color="#ced8ef"/><stop offset=".22" stop-color="white"/><stop offset=".55" stop-color="#e5e8f4"/><stop offset=".76" stop-color="white"/><stop offset="1" stop-color="#97a4cc"/>
+    </linearGradient>
+    <linearGradient id="fold" x2="0" y2="1">
+      <stop stop-color="#7784ac"/><stop offset="1" stop-color="#fafbff"/>
+    </linearGradient>
+    <linearGradient id="tail" x2=".39" y2="1">
+      <stop stop-color="#8d9abd"/><stop offset=".37" stop-color="white"/><stop offset=".66" stop-color="#dce2f1"/><stop offset="1" stop-color="white"/>
+    </linearGradient>
+    <g id="loop" stroke="#f6f9ff" stroke-width="1.4" stroke-linejoin="round">
+      <path fill="url(#fold)" d="M99 45Q47 42 39 15L27 29C20 57 58 58 99 50Z"/>
+      <path fill="url(#pearl)" d="M27 35C24 29 35 13 42 6Q61-11 99 43L97 48C71 46 42 2 27 35Z"/>
+    </g>
+  </defs>
+  <!-- Box, side ribbon and lid -->
+  <path fill="url(#side)" stroke="#001b81" d="M160 82L195 66V191Q195 194 192 197L168 221H160Z"/>
+  <path fill="url(#pearl)" d="M181 79L190 73V199L181 208Z"/>
+  <path fill="url(#blue)" stroke="#0232ab" d="M5 81L168 85V218Q168 222 164 221L8 215Q5 215 5 211Z"/>
+  <path fill="#001369" opacity=".45" d="M5 85L168 88V96L5 92Z"/>
+  <path fill="#5087ff" d="M2 64L31 48Q35 46 40 46L192 48Q197 48 197 51L167 70Z"/>
+  <path fill="url(#side)" d="M166 66L197 50V74Q197 76 194 78L168 92Z"/>
+  <path fill="url(#blue)" stroke="#0a41cc" d="M2 66Q2 62 6 62L165 66Q169 66 169 70V89Q169 92 165 92L5 88Q2 88 2 85Z"/>
+  <path fill="url(#pearl)" d="M17 56L27 50L94 49L170 52Q189 52 190 59V80L180 86V64Q180 59 169 59L94 56Z"/>
+  <!-- White mark from the supplied MEXC logo pack -->
+  <g transform="translate(31 91) skewY(2) scale(2.15)">
+    <path d="M34.8316 13.1733C37.1877 13.1734 39.7915 14.5204 40.9077 17.3364L49.5894 38.9487C51.8216 44.459 47.7289 50.8266 41.3423 50.8267C37.8701 50.8266 34.4598 49.0511 32.6616 44.7046L25.1021 26.2817L17.5425 44.7046C15.7443 49.0512 12.334 50.8266 8.86183 50.8267C2.47519 50.8266 -1.61747 44.459 0.614756 38.9487L9.2964 17.3364C10.4126 14.5204 13.0164 13.1734 15.3726 13.1733C17.9147 13.1734 20.1476 14.7037 21.5737 17.7036L25.1021 25.1284L28.6304 17.7036C30.0565 14.7038 32.2894 13.1734 34.8316 13.1733Z" fill="#FFFFFF"/>
+  </g>
+  <use href="#loop"/>
+  <use href="#loop" transform="translate(200 0) scale(-1 1)"/>
+  <g fill="url(#tail)" stroke="#f8faff" stroke-linejoin="round">
+    <path d="M96 45C63 35 25 54 8 79L25 74L29 88C52 55 74 69 96 48Z"/>
+    <path d="M104 45C132 35 161 56 166 68L166 91C146 79 116 69 104 49Z"/>
+  </g>
+  <rect x="91" y="35" width="18" height="21" rx="6" fill="url(#pearl)" stroke="#b2bdd7"/>
+</svg>

@@ -75,8 +75,7 @@ form .primary{margin:18px 0 6px}
 #dots{display:flex;width:clamp(120px,16vw,260px);gap:clamp(1px,.12vw,2px)}
 #dots i{flex:1;height:10px;background:#465c98;border-radius:6px}
 #dots .on{background:#ffdc49;box-shadow:0 0 8px #ffab3b80}
-.gift{position:relative;width:20px;height:18px;border-radius:2px;background:linear-gradient(to right,#156bff 40%,#fff 40% 60%,#156bff 60%);border-top:4px solid #fff;margin-top:3px}
-.gift:before{content:"∞";position:absolute;top:-22px;left:0;color:#fff;font:900 24px Arial}
+#gift{width:26px;height:auto;margin:-3px 0}
 #hint{bottom:6%;max-width:55%;width:max-content}
 #hint:empty{display:none}
 @media(max-aspect-ratio:11/10){

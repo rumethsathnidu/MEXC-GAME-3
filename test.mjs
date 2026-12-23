@@ -10,6 +10,7 @@ assert.equal(ids.length,new Set(ids).size);
 for(const ref of read('public/app.js').matchAll(/\$\('([^']+)'\)/g))assert.ok(ids.includes(ref[1]),ref[1]);
 const demo=read('MEXC-Santas-Sprint.html');
 assert.ok(!demo.includes('art/')&&!demo.includes('<script src='));
+assert.ok(demo.includes('data:image/svg+xml;base64,'+readFileSync('public/art/gift.svg').toString('base64')));
 const completion=readFileSync('game-completion.mp3');
 assert.deepEqual(readFileSync('public/game-completion.mp3'),completion);
 assert.ok(demo.includes('src="data:audio/mpeg;base64,'+completion.toString('base64')+'"'));
@@ -36,10 +37,16 @@ function simulate(width,height,lanes,hitLane){
   let now=0,frame,finished=false,n=0,lane=0,hits=0,paused=0;
   let sleighX,clearedAt,safeX,retrying=false,trees=[];
   let house,previousHouse,spriteBottom;
-  let canvases=0,hooves=[],leftUp=false,rightUp=false;
+  const gift={naturalWidth:200,naturalHeight:224};
+  let giftFrames=0,canvases=0,hooves=[],leftUp=false,rightUp=false;
   const renderer=new Proxy({
     translate(x,y){spriteBottom=y;if(y===height*.922)sleighX=x},
     drawImage(img,sx,sy,sw,sh,dx,dy,dw,dh){
+      if(img===gift){
+        assert.equal(cleared,treeCount);
+        assert.ok(sw>0&&sh>sw);
+        giftFrames++;
+      }
       if(sx===48&&sy===619)trees.push(dh);
       if(sx===627&&sy===619){
         house={size:dh,alpha:this.globalAlpha};
@@ -55,7 +62,7 @@ function simulate(width,height,lanes,hitLane){
   const track={getContext:()=>renderer};
   const ctx={COURSE:globalThis.COURSE,innerHeight:height,innerWidth:width,devicePixelRatio:2,
     Image:class{naturalWidth=1672;width=1672;height=941},
-    document:{querySelector:id=>id==='#village'?{naturalWidth:1672,naturalHeight:941}:track,
+    document:{querySelector:id=>id==='#gift'?gift:id==='#village'?{naturalWidth:1672,naturalHeight:941}:track,
       createElement(){canvases++;return {getContext:()=>renderer}},addEventListener(){}},
     addEventListener(){},performance:{now:()=>now},requestAnimationFrame:f=>{
       assert.ok(!frame,'Only one game loop may run');frame=f;
@@ -117,6 +124,7 @@ function simulate(width,height,lanes,hitLane){
     if(queueMove){dodge();queueMove=false}
   }
   assert.ok(house.size>Math.min(width*1.7,height)*.39);
+  assert.ok(giftFrames>25,'The gift should stay visible through the toss and landing');
   assert.equal(canvases,2,'Reuse the background and deer canvases throughout the run');
   assert.ok(leftUp&&rightUp,'Hind legs should alternate');
   assert.ok(hooves.every(y=>y===hooves[0]),'All four hind hooves settle at the house');
