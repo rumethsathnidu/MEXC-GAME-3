@@ -11,8 +11,29 @@ $('note').textContent=practice?'Practice mode · Try both checkboxes to preview 
 $('privacy').textContent=practice?'Practice runs stay on this device. No campaign entry is submitted.':'Organizers receive your name, X username and confirmations when you finish. Your share link shows your display name only.';
 $('dots').innerHTML='<i></i>'.repeat(10);
 let muted=false,ac, riding=false;
-const music=$('music');
+const music=$('music'),completion=$('completion');
 music.volume=.34;
+let completionBuffer,completionSource;
+// Decode during the ride so mobile browsers can play the clip on the unlocked context.
+async function prepareCompletion(){
+  if(!ac||completionBuffer||completion.src.startsWith('file:'))return;
+  try{
+    const response=await fetch(completion.src);
+    completionBuffer=await ac.decodeAudioData(await response.arrayBuffer());
+  }catch{} // The audio element can still play the file directly.
+}
+function playCompletion(){
+  if(muted)return;
+  if(completionBuffer&&ac.state==='running'){
+    completionSource=ac.createBufferSource();
+    completionSource.buffer=completionBuffer;
+    completionSource.connect(ac.destination);
+    completionSource.start();
+  }else{
+    completion.currentTime=0;
+    completion.play().catch(()=>{});
+  }
+}
 function soundtrack(play){
   riding=play;
   if(play&&!muted)music.play().catch(()=>{});
@@ -35,6 +56,7 @@ $('audio').onclick=()=>{
   $('audio').querySelector('use').setAttribute('href',muted?'#quiet':'#sound');
   $('audio').setAttribute('aria-label',muted?'Enable sound':'Mute sound');
   soundtrack(riding);
+  completion.muted=muted;
   if(muted)ac?.suspend();else{sound();tone(781)}
 };
 const full=document.fullscreenEnabled;
@@ -85,6 +107,7 @@ $('closePanel').onclick=leave;$('gotIt').onclick=leave;
 $('instructions').onclick=()=>panel('helpPanel','How to play');
 $('join').onclick=()=>{sound();tone(783);tone(1046,.3,.09);panel('entry','Join the sprint')};
 function home(){
+  completionSource?.stop();completionSource=null;completion.pause();
   soundtrack(false);Sprint.stop();modal.close();$('home').hidden=false;$('sky').hidden=false;
   $('hud').hidden=$('game').hidden=$('pauseGame').hidden=true;
   $('expand').hidden=!full;showSnow=true;active=null;
@@ -109,7 +132,7 @@ $('entry').onsubmit=async e=>{
   if(!name||/[\x00-\x1F\x7f\u202A-\u202E\u2066-\u2069]/u.test(name)){
     $('player').setCustomValidity('Please enter a display name without control characters.');$('player').reportValidity();return;
   }
-  sound();music.currentTime=0;soundtrack(true);pending=true;$('error').textContent='';$('launch').disabled=true;$('closePanel').hidden=true;
+  sound();prepareCompletion();music.currentTime=0;soundtrack(true);pending=true;$('error').textContent='';$('launch').disabled=true;$('closePanel').hidden=true;
   try{
     await Promise.all([Sprint.ready(),$('hero').decode(),$('titleArt').decode(),$('logo').decode()]);
     session=practice?{lanes:[0,1,-1,0,-1,1,0,1,-1,0]}:await api('begin',{});
@@ -177,7 +200,7 @@ async function save(){
 }
 async function finish(){
   soundtrack(false);
-  for(const [i,f] of [523,659,784,1046,1318].entries())tone(f,.55,i*.13);
+  playCompletion();
   $('hint').textContent='';$('pauseGame').hidden=true;
   $('photo').src=$('download').href=await makePhoto();$('download').download='Santa-Sprint-'+identity.handle+'.jpg';
   $('retrySave').hidden=$('copy').hidden=$('manualLink').hidden=true;

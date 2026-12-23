@@ -6,9 +6,10 @@ const Sprint = (() => {
   const ready = () => Promise.all([world,pine,sky].map(i=>i.decode()));
   const rects = {santa:[104,2,430,614],deer:[767,0,348,616],tree:[48,619,526,633],house:[627,619,599,631]};
   const gap=1.82, arrival=i=>2.3+gap*i, end=arrival(9);
+  const treeExit=.59, deliveryTime=2.35, tossStart=.44;
   const clamp=(v,l,h)=>Math.min(h,Math.max(l,v));
   let w,h,horizon,lane,scale,elapsed,last,x,target,passed,route,mode='off',events,animation;
-  let background;
+  let background,finishLane;
   function resize(){
     w=innerWidth;h=innerHeight;
     const d=Math.min(2,devicePixelRatio,Math.sqrt(2600000/(w*h)));
@@ -120,8 +121,8 @@ const Sprint = (() => {
   }
   function draw(){
     c.drawImage(background,0,0,w,h);
-    const t=elapsed,finish=clamp((t-end)/2.35,0,1);
-    drawForest(t-1.175*finish*finish);
+    const t=elapsed,finish=clamp((t-end)/deliveryTime,0,1);
+    drawForest(t-deliveryTime*.5*finish*finish);
     const shade=c.createLinearGradient(0,0,0,h*.23);
     shade.addColorStop(0,'#001347d4');shade.addColorStop(.5,'#00134773');shade.addColorStop(1,'#00134700');
     c.fillStyle=shade;c.fillRect(0,0,w,h*.23);
@@ -130,7 +131,7 @@ const Sprint = (() => {
       const f=1-(1-finish)**2,sz=scale*(.06+f*.34);
       const door=horizon+f*h*.225;
       sprite('house',w/2,door,sz);
-      const p=clamp((finish-.44)/.47,0,1);
+      const p=clamp((finish-tossStart)/.47,0,1);
       if(p>0){
         c.save();c.translate(px+(w/2-px)*p,py-scale*.16+(door-py+scale*.12)*p-Math.sin(p*Math.PI)*h*.32);
         c.rotate(p*Math.PI*2);const u=scale*(.08-p*.018);c.scale(u,u);
@@ -142,10 +143,13 @@ const Sprint = (() => {
     }
     for(let j=Math.min(9,passed+2);j>=Math.max(0,passed-1);j--){
       const dt=arrival(j)-t;
-      if(dt<-.59||dt>4.5) continue;
-      const f=1/(1+dt*.97),tx=w/2+route[j]*lane*f,ty=yAt(f);
+      if(dt < -treeExit||dt>4.5) continue;
+      const f=1/(1+dt*.97),ty=yAt(f);
+      // As the camera follows Santa past a center tree, its branches sweep away from his lane.
+      const parallax=j===9&&route[j]===0 ? x*Math.max(0,f-.9)*.8 : 0;
+      const tx=w/2+lane*(route[j]*f-parallax);
       // Fade the previous obstacle once it leaves the sleigh's plane.
-      c.globalAlpha=clamp((dt+.59)*4,0,1)*clamp((4.5-dt)*2,0,1);
+      c.globalAlpha=clamp((dt+treeExit)*4,0,1)*clamp((4.5-dt)*2,0,1);
       const sz=Math.min(scale*.37,lane*1.28)*f;
       ellipse(tx,ty,sz*.41,sz*.065,'#234cac72');sprite('tree',tx,ty,sz);
       sparkle(tx,ty-sz*.89,sz*(.052+.018*Math.sin(t*10)));
@@ -156,16 +160,22 @@ const Sprint = (() => {
   function tick(now){
     if(mode!=='run')return;
     const delta=clamp((now-last)/1000,0,.06);last=now;
-    elapsed+=delta;x+=clamp(target-x,-delta*6.6,delta*6.6);
+    elapsed+=delta;
+    if(passed===10){
+      // Stay in the safe lane until the last tree is gone, then ease in for the toss.
+      const p=clamp((elapsed-end-treeExit)/(deliveryTime*tossStart-treeExit),0,1);
+      target=finishLane*(1-p*p*(3-2*p));
+    }
+    x+=clamp(target-x,-delta*6.6,delta*6.6);
     if(passed<10 && elapsed>=arrival(passed)){
       if(Math.abs(route[passed]-x)<.55){
         draw();mode='hit';events.hit(passed);return;
       }
       passed++;events.clear(passed, Math.round(x));
-      if(passed===10)target=0;
+      if(passed===10)target=finishLane=Math.round(x);
     }
     draw();
-    if(elapsed>=end+2.35){mode='done';events.finish();return}
+    if(elapsed>=end+deliveryTime){mode='done';events.finish();return}
     animation=requestAnimationFrame(tick);
   }
   function resume(){

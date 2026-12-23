@@ -10,12 +10,18 @@ assert.equal(ids.length,new Set(ids).size);
 for(const ref of read('public/app.js').matchAll(/\$\('([^']+)'\)/g))assert.ok(ids.includes(ref[1]),ref[1]);
 const demo=read('MEXC-Santas-Sprint.html');
 assert.ok(!demo.includes('art/')&&!demo.includes('<script src='));
+const completion=readFileSync('game-completion.mp3');
+assert.deepEqual(readFileSync('public/game-completion.mp3'),completion);
+assert.ok(demo.includes('src="data:audio/mpeg;base64,'+completion.toString('base64')+'"'));
 for(const m of demo.matchAll(/<script>(.*?)<\/script>/gs)) new vm.Script(m[1]);
 
 // Drive the actual game loop with a virtual clock and no display.
 function simulate(width,height,withHit){
   let now=0,frame,finished=false,n=0,lane=0,hits=0,paused=0;
-  const renderer=new Proxy({},{get:()=>()=>({addColorStop(){}})});
+  let sleighX,clearedAt,safeX;
+  const renderer=new Proxy({
+    translate(x,y){if(y===height*.922)sleighX=x}
+  },{get:(obj,key)=>obj[key]??(()=>({addColorStop(){}}))});
   const track={getContext:()=>renderer};
   const ctx={innerHeight:height,innerWidth:width,devicePixelRatio:2,
     Image:class{naturalWidth=1672;width=1672;height=941},
@@ -29,6 +35,7 @@ function simulate(width,height,withHit){
   game.start(lanes,{
     clear(count,where){
       assert.equal(count,++n);assert.notEqual(where,lanes[n-1]);assert.equal(where,lane);
+      if(n===10)clearedAt=now;
       if(n<10&&(!withHit||n!==3))queueMove=true;
     },
     hit(count){assert.ok(withHit);assert.equal(count,3);hits++},
@@ -39,6 +46,11 @@ function simulate(width,height,withHit){
   for(let i=0;i<800&&!finished;i++){
     if(i===40){game.pause();assert.equal(frame,null);game.resume()}
     now+=40;const f=frame;frame=null;f(now);
+    if(n===10){
+      if(now===clearedAt){safeX=sleighX;assert.notEqual(safeX,width/2)}
+      if(now-clearedAt<560)assert.equal(sleighX,safeX,'Hold the safe lane while the last tree passes');
+      if(now-clearedAt>=1040)assert.equal(sleighX,width/2,'Center the sleigh for delivery');
+    }
     if(!frame&&!finished){game.resume();dodge()}
     if(queueMove){dodge();queueMove=false}
   }

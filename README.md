@@ -8,7 +8,7 @@ Steer one lane at a time with the arrow keys, A and D, a swipe, or the two on-sc
 
 Open the standalone MEXC-Santas-Sprint.html in a modern browser. To recreate it from this folder, run `node build.mjs`. This version always runs in practice mode. It creates a personalized practice JPEG on the device and opens the X composer on request. Attach the saved image manually for an image post.
 
-The web build uses plain JavaScript, Canvas 2D, CSS, Web Audio and local artwork. The visual assets and code total under 1 MB. The compressed 280 KB soundtrack loads on the first ride. Mute and pause control the music. The standalone HTML embeds the same assets with base64 encoding.
+The web build uses plain JavaScript, Canvas 2D, CSS, Web Audio and local artwork. The visual assets and code total under 1 MB. The 280 KB soundtrack plays during the ride. When the present is delivered, the music stops and the 188 KB completion sound plays once. Mute applies to both. To update the completion sound, replace `game-completion.mp3` in the project root and run `node build.mjs`. This copies the clip into `public/` and embeds both tracks in the standalone HTML.
 
 ## Set up the campaign
 
