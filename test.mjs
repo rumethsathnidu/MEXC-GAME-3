@@ -21,13 +21,20 @@ assert.equal(treeCount,20);
 function simulate(width,height,withHit,lastTree=0){
   let now=0,frame,finished=false,n=0,lane=0,hits=0,paused=0;
   let sleighX,clearedAt,safeX,retrying=false,trees=[];
-  let house,previousHouse;
+  let house,previousHouse,spriteBottom;
   let canvases=0,hooves=[],leftUp=false,rightUp=false;
   const renderer=new Proxy({
-    translate(x,y){if(y===height*.922)sleighX=x},
+    translate(x,y){spriteBottom=y;if(y===height*.922)sleighX=x},
     drawImage(img,sx,sy,sw,sh,dx,dy,dw,dh){
       if(sx===48&&sy===619)trees.push(dh);
-      if(sx===627&&sy===619)house={size:dh,alpha:this.globalAlpha};
+      if(sx===627&&sy===619){
+        house={size:dh,alpha:this.globalAlpha};
+        const horizon=height*(width<height?.34:.32);
+        const depth=dh/(Math.min(height,width*1.7)*.73);
+        const road=horizon+(.735*height-horizon)*depth;
+        const foundation=spriteBottom-38*dh/sh;
+        assert.ok(Math.abs(foundation-road)<.5,'The stone foundation must stay on the road');
+      }
       if(sx===143&&sy===516)hooves.push(dy);
     }
   },{get:(obj,key)=>obj[key]??(()=>({addColorStop(){}}))});

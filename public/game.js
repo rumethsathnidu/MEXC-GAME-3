@@ -77,7 +77,7 @@ const Sprint = (() => {
   const perspective=distance=>1/(1+.97*distance);
   const viewDistance=4.5;
   const visibility=distance=>clamp((viewDistance-distance)*2,0,1);
-  function drawForest(time){
+  function drawForest(time,remaining){
     // Near objects rush by faster. A second row fills the outer edges on wide screens.
     const distance=time*2.45,whole=Math.floor(distance),phase=distance-whole;
     for(let i=19;i>=0;i--){
@@ -98,7 +98,9 @@ const Sprint = (() => {
             ellipse(px,py-ht*.013,ht*.12,ht*.029,'#d2eaff');
           }
         }
-        if(k%3===0)lamp(w*.5+s*f*lane*1.64,py,Math.min(scale*.177,lane*.58)*f);
+        // Leave the last stretch clear so lamps can't poke out under the house.
+        if(k%3===0 && depth<remaining*2.45*.37+.3)
+          lamp(w*.5+s*f*lane*1.64,py,Math.min(scale*.177,lane*.58)*f);
       }
     }
     for(let i=0;i<snowOffsets.length;i++){
@@ -189,25 +191,36 @@ const Sprint = (() => {
     c.drawImage(background,0,0,w,h);
     const t=elapsed,finish=clamp((t-end)/deliveryTime,0,1);
     const travel=t-deliveryTime*.5*finish*finish;
-    drawForest(travel);
-    c.fillStyle=shade;c.fillRect(0,0,w,h*.23);
-    let px=w/2+x*lane,py=h*.922;
     // The sleigh coasts half the delivery interval before stopping short of the door.
     const remaining=end+deliveryTime*.5-travel;
+    drawForest(travel,remaining);
+    c.fillStyle=shade;c.fillRect(0,0,w,h*.23);
+    let px=w/2+x*lane,py=h*.922;
     const houseDistance=remaining+.85;
     if(houseDistance<viewDistance){
-      const f=perspective(houseDistance),sz=scale*.73*f,door=yAt(f);
+      const f=perspective(houseDistance),sz=scale*.73*f,ground=yAt(f);
+      // The foundation ends 38 source pixels above the crop bottom. The step
+      // extends another 27 pixels toward Santa, with its own contact shadow.
+      const u=sz/rects.house[3],door=ground+38*u;
       c.globalAlpha=visibility(houseDistance);
-      ellipse(w/2,door,sz*.44,sz*.055,'#234cac72');
+      ellipse(w/2,ground,271*u,15*u,'#23498675');
+      ellipse(w/2,ground+24*u,97*u,10*u,'#18336391');
       sprite('house',w/2,door,sz);
+      // Let the snow overlap the bottom course of stones at both corners.
+      for(const s of [-1,1]){
+        const edge=w/2+s*238*u;
+        ellipse(edge,ground+3*u,70*u,13*u,'#9fc5f3');
+        ellipse(edge,ground,68*u,11*u,'#e3f3ff');
+        ellipse(edge+s*18*u,ground-4*u,39*u,13*u,'#f8fcff');
+      }
       c.globalAlpha=1;
       const p=clamp((finish-tossStart)/.47,0,1);
       if(p>0){
         c.save();c.translate(px+(w/2-px)*p,py-scale*.16+(door-py+scale*.12)*p-Math.sin(p*Math.PI)*h*.32);
         c.rotate(p*Math.PI*2);const u=scale*(.08-p*.018);c.scale(u,u);
-        c.fillStyle='#e84036';c.fillRect(-.5,-.42,1,.85);c.fillRect(-.55,-.5,1.1,.24);
-        c.fillStyle='#ffda38';c.fillRect(-.1,-.50,.2,.94);c.fillRect(-.55,-.38,1.1,.12);
-        ellipse(-.15,-.56,.18,.105,'#ffe069');ellipse(.15,-.56,.18,.105,'#ffe069');c.restore();
+        c.fillStyle='#156bff';c.fillRect(-.5,-.42,1,.85);c.fillRect(-.55,-.5,1.1,.24);
+        c.fillStyle='#fff';c.fillRect(-.1,-.50,.2,.94);c.fillRect(-.55,-.38,1.1,.12);
+        ellipse(-.15,-.56,.18,.105,'#fff');ellipse(.15,-.56,.18,.105,'#fff');c.restore();
         if(p>.93)for(let j=0;j<14;j++)sparkle(w/2+Math.cos(j*2.7)*sz*.36,door-sz*(.35+Math.sin(j*2.7)*.35),scale*.012);
       }
     }
