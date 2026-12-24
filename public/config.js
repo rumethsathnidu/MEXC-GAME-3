@@ -1,7 +1,7 @@
 // Edit these values before launching. Leave postUrl empty for practice mode.
 globalThis.CAMPAIGN = {
   profile: 'MEXC_BD',
-  postUrl: 'https://x.com/MEXC_BD/status/2135237473232200156',
+  postUrl: 'https://x.com/mexc_bd/status/2136019068629262398',
   hashtag: 'MEXCSantasSprint'
 };
 
